@@ -1,6 +1,6 @@
 # ErrorOrX.Generators.Tests
 
-Snapshot tests for the ErrorOrX source generator. Target: `net10.0`.
+Snapshot tests for the ErrorOrX source generator. Target: `net11.0`.
 
 ## Running Tests
 

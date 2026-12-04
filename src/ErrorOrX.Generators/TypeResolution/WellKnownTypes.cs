@@ -49,8 +49,9 @@ internal static class WellKnownTypes
     public const string IValidatableObject = "System.ComponentModel.DataAnnotations.IValidatableObject";
 
     public const string IValidatableInfoResolver = "Microsoft.Extensions.Validation.IValidatableInfoResolver";
-    public const string ValidatableTypeInfo = "Microsoft.Extensions.Validation.ValidatableTypeInfo";
-    public const string ValidatablePropertyInfo = "Microsoft.Extensions.Validation.ValidatablePropertyInfo";
+    public const string IValidatableTypeInfo = "Microsoft.Extensions.Validation.IValidatableTypeInfo";
+    public const string IValidatablePropertyInfo = "Microsoft.Extensions.Validation.IValidatablePropertyInfo";
+    public const string IValidatableParameterInfo = "Microsoft.Extensions.Validation.IValidatableParameterInfo";
 
     public const string CancellationToken = "System.Threading.CancellationToken";
     public const string JsonSerializableAttribute = "System.Text.Json.Serialization.JsonSerializableAttribute";
@@ -158,12 +159,15 @@ internal static class WellKnownTypes
         public const string ValidatableInfoResolver =
             "global::Microsoft.Extensions.Validation.IValidatableInfoResolver";
 
-        public const string ValidatableTypeInfoBase = "global::Microsoft.Extensions.Validation.ValidatableTypeInfo";
+        public const string IValidatableTypeInfo = "global::Microsoft.Extensions.Validation.IValidatableTypeInfo";
 
-        public const string ValidatablePropertyInfoBase =
-            "global::Microsoft.Extensions.Validation.ValidatablePropertyInfo";
+        public const string IValidatablePropertyInfo =
+            "global::Microsoft.Extensions.Validation.IValidatablePropertyInfo";
 
-        public const string IValidatableInfo = "global::Microsoft.Extensions.Validation.IValidatableInfo";
+        public const string IValidatableParameterInfo =
+            "global::Microsoft.Extensions.Validation.IValidatableParameterInfo";
+
+        public const string ValidationError = "global::Microsoft.Extensions.Validation.ValidationError";
         public const string ValidationOptions = "global::Microsoft.Extensions.Validation.ValidationOptions";
         public const string ValidateContext = "global::Microsoft.Extensions.Validation.ValidateContext";
         public const string IOptions = "global::Microsoft.Extensions.Options.IOptions";

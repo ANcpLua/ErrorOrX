@@ -23,25 +23,17 @@ jobs:
       - name: Resolve package versions
         id: versions
         run: |
-          python - <<'PY'
-          import os
-          import xml.etree.ElementTree as ET
-
-          def read_text(path, tag):
-              root = ET.parse(path).getroot()
-              node = root.find(f".//{tag}")
-              return (node.text or "").strip()
-
-          version_prefix = read_text("Version.props", "VersionPrefix")
-          version_suffix = read_text("Version.props", "VersionSuffix")
-          version = version_prefix if not version_suffix else f"{version_prefix}-{version_suffix}"
-          openapi_version = read_text("Version.props", "MicrosoftAspNetCoreOpenApiVersion")
-
-          output_path = os.environ["GITHUB_OUTPUT"]
-          with open(output_path, "a", encoding="utf-8") as output:
-              output.write(f"version={version}\n")
-              output.write(f"openapi_version={openapi_version}\n")
-          PY
+          set -euo pipefail
+          version="$(dotnet msbuild src/ErrorOrX/ErrorOrX.csproj -getProperty:Version -nologo | tr -d '\r')"
+          openapi_version="$(dotnet msbuild samples/ErrorOrX.Samples.Api/ErrorOrX.Samples.Api.csproj -getProperty:MicrosoftAspNetCoreOpenApiVersion -nologo | tr -d '\r')"
+          if [[ -z "$version" || -z "$openapi_version" || "$openapi_version" == *'$('* ]]; then
+            echo "::error::Failed to resolve MSBuild versions: version='$version' openapi_version='$openapi_version'"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "openapi_version=$openapi_version"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build and pack local packages
         run: |
@@ -84,7 +76,7 @@ jobs:
           cat > "$project_dir/ErrorOrX.Samples.Api.csproj" <<EOF
           <Project Sdk="Microsoft.NET.Sdk.Web">
             <PropertyGroup>
-              <TargetFramework>net10.0</TargetFramework>
+              <TargetFramework>net11.0</TargetFramework>
               <RootNamespace>ErrorOrX.Samples.Api</RootNamespace>
               <ImplicitUsings>enable</ImplicitUsings>
               <Nullable>enable</Nullable>

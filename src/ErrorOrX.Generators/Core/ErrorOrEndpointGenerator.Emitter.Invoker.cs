@@ -221,16 +221,27 @@ public sealed partial class ErrorOrEndpointGenerator
             var safeId = typeFqn.SanitizeIdentifier();
             code.AppendLine($"            var {paramName}ValidateContext = new {WellKnownTypes.Fqn.ValidateContext}");
             code.AppendLine("            {");
-            code.AppendLine(
-                $"                ValidationContext = new {WellKnownTypes.Fqn.ValidationContext}({paramName}!, \"{paramName}\", ctx.RequestServices, null),");
+            code.AppendLine("                ServiceProvider = ctx.RequestServices,");
             code.AppendLine(
                 $"                ValidationOptions = ctx.RequestServices.GetRequiredService<{WellKnownTypes.Fqn.IOptions}<{WellKnownTypes.Fqn.ValidationOptions}>>().Value");
             code.AppendLine("            };");
             code.AppendLine(
                 $"            await {WellKnownTypes.Fqn.GeneratedValidatableInfoNamespace}.{safeId}_TypeInfo.Instance.ValidateAsync({paramName}!, {paramName}ValidateContext, ctx.RequestAborted);");
-            code.AppendLine($"            if ({paramName}ValidateContext.ValidationErrors is {{ Count: > 0 }})");
+            code.AppendLine($"            if ({paramName}ValidateContext.ValidationErrors is {{ Count: > 0 }} {paramName}RawErrors)");
+            code.AppendLine("            {");
             code.AppendLine(
-                $"                return {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}ValidateContext.ValidationErrors);");
+                $"                var {paramName}Errors = new {WellKnownTypes.Fqn.Dictionary}<string, string[]>({paramName}RawErrors.Count);");
+            code.AppendLine($"                foreach (var {paramName}Entry in {paramName}RawErrors)");
+            code.AppendLine("                {");
+            code.AppendLine($"                    var {paramName}List = {paramName}Entry.Value;");
+            code.AppendLine($"                    var {paramName}Messages = new string[{paramName}List.Count];");
+            code.AppendLine($"                    for (var {paramName}Idx = 0; {paramName}Idx < {paramName}List.Count; {paramName}Idx++)");
+            code.AppendLine($"                        {paramName}Messages[{paramName}Idx] = {paramName}List[{paramName}Idx].ErrorMessage;");
+            code.AppendLine($"                    {paramName}Errors[{paramName}Entry.Key] = {paramName}Messages;");
+            code.AppendLine("                }");
+            code.AppendLine(
+                $"                return {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}Errors);");
+            code.AppendLine("            }");
         }
 
         code.AppendLine();

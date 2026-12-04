@@ -25,11 +25,11 @@
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
         <MeziantouAnalyzerVersion>3.0.190</MeziantouAnalyzerVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
-        <ANcpLuaRoslynUtilitiesVersion>3.0.2</ANcpLuaRoslynUtilitiesVersion>
+        <ANcpLuaRoslynUtilitiesVersion>5.0.1</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
-        <MicrosoftCodeAnalysisAnalyzersVersion>5.9.0</MicrosoftCodeAnalysisAnalyzersVersion>
+        <MicrosoftCodeAnalysisAnalyzersVersion>5.12.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
-        <MicrosoftCodeAnalysisCSharpVersion>5.9.0</MicrosoftCodeAnalysisCSharpVersion>
+        <MicrosoftCodeAnalysisCSharpVersion>5.12.0</MicrosoftCodeAnalysisCSharpVersion>
         <!-- renovate: datasource=nuget depName=ErrorProne.NET.CoreAnalyzers -->
         <ErrorProneNETCoreAnalyzersVersion>0.8.2-beta.1</ErrorProneNETCoreAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=ErrorProne.NET.Structs -->
@@ -39,7 +39,7 @@
         <!-- renovate: datasource=nuget depName=JonSkeet.RoslynAnalyzers -->
         <JonSkeetRoslynAnalyzersVersion>1.0.0-beta.7</JonSkeetRoslynAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.SourceLink.GitHub -->
-        <MicrosoftSourceLinkGitHubVersion>10.0.400</MicrosoftSourceLinkGitHubVersion>
+        <MicrosoftSourceLinkGitHubVersion>11.0.100</MicrosoftSourceLinkGitHubVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.Bcl.HashCode -->
         <MicrosoftBclHashCodeVersion>6.0.0</MicrosoftBclHashCodeVersion>
         <!-- renovate: datasource=nuget depName=Verify.XunitV3 -->

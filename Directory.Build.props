@@ -4,7 +4,6 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <LangVersion>preview</LangVersion>
         <Deterministic>true</Deterministic>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <AnalysisLevel>latest-all</AnalysisLevel>

@@ -1,6 +1,6 @@
 <Project Sdk="ANcpLua.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <PackageId>ErrorOrX</PackageId>
         <Description>Discriminated unions for .NET with fluent error handling. ErrorOr&lt;T&gt; provides railway-oriented programming, nullable-to-ErrorOr extensions (OrNotFound, OrValidation, OrError), Match/Then/Else/Switch/FailIf fluent API, and rich typed errors mapped to HTTP status codes.</Description>
         <PackageTags>ErrorOr;Result;Either;Discriminated;Union;Railway;Error;Handling;Monad;Functional;DDD;MinimalAPI;ASP.NET;AOT</PackageTags>

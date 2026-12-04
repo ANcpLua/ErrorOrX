@@ -190,7 +190,7 @@ Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/). Diagnostics-in
 | Package               | Target           | Description                          |
 |-----------------------|------------------|--------------------------------------|
 | `ErrorOrX.Generators` | `netstandard2.0` | Source generator (pulls in ErrorOrX) |
-| `ErrorOrX`            | `net10.0`        | Runtime library (auto-referenced)    |
+| `ErrorOrX`            | `net11.0`        | Runtime library (auto-referenced)    |
 
 ## Changelog
 

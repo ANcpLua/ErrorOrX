@@ -1,6 +1,6 @@
 # ErrorOrX.Tests
 
-Unit tests for the ErrorOrX runtime library. Target: `net10.0`.
+Unit tests for the ErrorOrX runtime library. Target: `net11.0`.
 
 ## Running Tests
 

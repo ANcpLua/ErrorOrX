@@ -3,7 +3,7 @@ namespace ErrorOrX.Generators.Tests;
 /// <summary>
 ///     Tests for ResultsUnionTypeBuilder behavior via generated code inspection.
 ///     Direct unit tests are not possible due to PolySharp polyfill collisions between
-///     netstandard2.0 (generator) and net10.0 (tests).
+///     netstandard2.0 (generator) and net11.0 (tests).
 /// </summary>
 public class ResultsUnionTypeBuilderTests : GeneratorTestBase
 {

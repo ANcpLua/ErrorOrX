@@ -27,5 +27,5 @@ publish log and fails on any `ILxxxx`.
 
 | Package | Location |
 |---------|----------|
-| ErrorOrX | `lib/net10.0/ErrorOrX.dll` |
+| ErrorOrX | `lib/net11.0/ErrorOrX.dll` |
 | ErrorOrX.Generators | `analyzers/dotnet/cs/ErrorOrX.Generators.dll` |

@@ -1,12 +1,12 @@
 {
   "sdk": {
-    "version": "10.0.402",
+    "version": "11.0.100",
     "rollForward": "latestFeature",
     "allowPrerelease": true
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "3.4.51",
-    "ANcpLua.NET.Sdk.Web": "3.4.51"
+    "ANcpLua.NET.Sdk": "4.0.1",
+    "ANcpLua.NET.Sdk.Web": "4.0.1"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"

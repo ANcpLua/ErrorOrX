@@ -15,7 +15,7 @@
         <tags>ErrorOr;SourceGenerator;MinimalAPI;ASP.NET;Roslyn;CodeGen;AOT;OpenAPI;Swagger;Railway</tags>
         <repository type="git" url="https://github.com/ANcpLua/ErrorOrX"/>
         <dependencies>
-            <group targetFramework="net10.0">
+            <group targetFramework="net11.0">
                 <dependency id="ErrorOrX" version="$version$"/>
             </group>
         </dependencies>

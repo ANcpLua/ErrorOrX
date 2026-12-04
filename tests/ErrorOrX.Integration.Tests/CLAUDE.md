@@ -1,7 +1,7 @@
 # ErrorOrX.Integration.Tests
 
 Integration tests verifying ErrorOrX-generated endpoints behave identically to native ASP.NET Core Minimal APIs. Target:
-`net10.0`.
+`net11.0`.
 
 ## Purpose
 

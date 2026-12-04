@@ -1,6 +1,6 @@
 # ErrorOrX Runtime Library
 
-Runtime types for the ErrorOrX library. Target: `net10.0`, Namespace: `ErrorOr`.
+Runtime types for the ErrorOrX library. Target: `net11.0`, Namespace: `ErrorOr`.
 
 ## Core Types
 

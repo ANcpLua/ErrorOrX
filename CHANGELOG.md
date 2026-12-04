@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Move to .NET 11 (`net11.0`, SDK `11.0.100`), `ANcpLua.NET.Sdk` / `ANcpLua.NET.Sdk.Web` `3.4.51` -> `4.0.1`,
+  `Microsoft.CodeAnalysis.*` `5.9.0` -> `5.12.0`, `ANcpLua.Roslyn.Utilities` `3.0.2` -> `5.0.1`, and
+  `Microsoft.SourceLink.GitHub` `10.0.400` -> `11.0.100`. Drop root `<LangVersion>preview</LangVersion>` so `net11.0`
+  uses C# 15 by default; generator stays on `netstandard2.0` with `<LangVersion>latest</LangVersion>`.
+- Update `ValidationResolverEmitter` and generated invoker validation to the stable .NET 11
+  `Microsoft.Extensions.Validation` 11.0.0 interfaces (`IValidatableTypeInfo`, `IValidatablePropertyInfo`,
+  `IValidatableParameterInfo`, `ValidationError`, `ValidateContext.ServiceProvider` / `AddValidationError`) with
+  strongly typed direct property getters (zero reflection) and drop obsolete `ASP0029` pragma suppressions.
+
+### Fixed
+
+- `.github/workflows/aot-publish.yml`: resolve `Version` and `MicrosoftAspNetCoreOpenApiVersion` via
+  `dotnet msbuild -getProperty:...` instead of raw XML parsing `Version.props` (which returned the unexpanded literal
+  `$(DotNetRuntimeVersion)` and failed sample restore with `NU1015`), and update sample TFM to `net11.0`.
+
 ## [5.4.3] - 2026-10-19
 
 ### Changed
