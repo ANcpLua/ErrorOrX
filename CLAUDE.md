@@ -184,6 +184,7 @@ public static ErrorOr<List<Todo>> Search([FromQuery] SearchFilter filter) => ...
 | JSON/AOT           | EOE007, EOE025-026, EOE034-036 | Not serializable, missing CamelCase, missing context, validation reflection |
 | API versioning     | EOE027-031                     | Version-neutral conflicts, undeclared versions                              |
 | Route/naming       | EOE032-033                     | Duplicate route params, non-PascalCase method names                         |
+| Union usage        | EOE037                         | `ErrorOr<T>.Value` (the union's case) read outside a pattern                |
 
 ## Consumer Setup
 
@@ -226,7 +227,7 @@ app.MapErrorOrEndpoints();
 
 | File                | Owns                                               |
 |---------------------|----------------------------------------------------|
-| `Descriptors.cs`    | All diagnostics (EOE001-EOE036)                    |
+| `Descriptors.cs`    | All diagnostics (EOE001-EOE037)                    |
 | `ErrorMapping.cs`   | ErrorType names, HTTP codes, TypedResult factories |
 | `Models/*.cs`       | All data structures (EndpointDescriptor, EndpointParameters, RouteModels, ValidationModels, …) |
 | `WellKnownTypes.cs` | All FQN string constants                           |

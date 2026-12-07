@@ -1,7 +1,8 @@
 ### New Rules
 
- Rule ID | Category | Severity | Notes
----------|----------|----------|-------
+ Rule ID | Category      | Severity | Notes
+---------|---------------|----------|----------------------------------------------------
+ EOE037  | ErrorOr.Usage | Warning  | ErrorOr<T>.Value (the union's case) read outside a pattern
 
 ### Removed Rules
 

@@ -18,7 +18,7 @@ Native AOT support.
 - **Native AOT** — Reflection-free code generation with JSON serialization contexts
 - **Middleware Pass-Through** — `[Authorize]`, `[EnableRateLimiting]`, `[OutputCache]`, `[EnableCors]` → fluent calls
 - **API Versioning** — Integrates with `Asp.Versioning.Http` for versioned endpoint groups
-- **36 Analyzers** — Real-time IDE feedback for route conflicts, binding errors, AOT compatibility
+- **37 Analyzers** — Real-time IDE feedback for route conflicts, binding errors, AOT compatibility
 
 For the full mental model of what your code becomes after the generator runs, see [CLAUDE.md](CLAUDE.md).
 
@@ -231,6 +231,10 @@ string text = result switch
   `GetHashCode` and `ToString`, so add the `null` arm where such a value can arrive.
 - The accessors stay for code that checks first: `IsError`, `IsSuccess`, `Errors`, `FirstError`, `ErrorsOrEmpty`,
   and `SuccessValue` for the value. The union's own `Value` property is the case it holds.
+- Code written for 6.x that reads `result.Value` still compiles wherever `object` is accepted (logging, string
+  interpolation, JSON, assertions) and then passes on the `Success<T>` or `Failure` record instead of the value.
+  ErrorOrX.Generators reports such a read as **EOE037** (warning); patterns such as `result is { Value: Failure }` or
+  `result.Value is Success<T> s` are not reported.
 
 Compiler note, measured on SDK 11.0.100 (2026-12-07): a switch *statement* that names `Success<T>`, `Failure` and
 `null` and returns or throws in every section compiles, but in a Release build the call throws
@@ -335,7 +339,7 @@ generator emits, so the context has to be in your source. Working setup:
 [`Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs); CI publishes that sample as Native AOT and sends it requests
 on every push ([`aot-publish.yml`](.github/workflows/aot-publish.yml)).
 
-## Analyzers (36 Diagnostics)
+## Analyzers (37 Diagnostics)
 
 | Category   | Diagnostics                    | Examples                                                                |
 |------------|--------------------------------|-------------------------------------------------------------------------|
@@ -345,6 +349,7 @@ on every push ([`aot-publish.yml`](.github/workflows/aot-publish.yml)).
 | AOT/JSON   | EOE007, EOE025-026, EOE034-036 | Not AOT-serializable, missing camelCase, missing context, validation reflection |
 | Versioning | EOE027-031                     | Version-neutral conflict, undeclared version, invalid format            |
 | Naming     | EOE032-033                     | Duplicate route binding, non-PascalCase handler                         |
+| Usage      | EOE037                         | `ErrorOr<T>.Value` (the union's case) read outside a pattern            |
 
 Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/). Diagnostics-in-action walkthrough:
 [`samples/ErrorOrX.Samples.Diagnostics/README.md`](samples/ErrorOrX.Samples.Diagnostics/README.md).

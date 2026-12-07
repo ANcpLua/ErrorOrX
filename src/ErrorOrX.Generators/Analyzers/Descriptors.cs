@@ -23,10 +23,11 @@ namespace ErrorOr.Analyzers;
 ///             EOE035, EOE036).
 ///         </item>
 ///         <item><c>Descriptors.ApiVersioning.cs</c> — API versioning attributes (EOE027–EOE031).</item>
+///         <item><c>Descriptors.Union.cs</c> — reads of the <c>ErrorOr&lt;T&gt;</c> union's <c>Value</c> (EOE037).</item>
 ///     </list>
 /// </summary>
 /// <remarks>
-///     The active ID surface is contiguous <c>EOE001–EOE036</c>. Prior versions reserved
+///     The active ID surface is contiguous <c>EOE001–EOE037</c>. Prior versions reserved
 ///     EOE034–EOE038 for AOT-hostile call site checks (Activator.CreateInstance, Type.GetType,
 ///     Expression.Compile, dynamic) which were removed in favour of ANcpLua.Analyzers'
 ///     AL1406/AL1407/AL1408/AL1409. v4.0.0 reclaims those IDs for the JSON-context diagnostics.

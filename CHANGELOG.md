@@ -13,7 +13,7 @@ All notable changes to this project are documented in this file.
 - **`Value` is the union's case, the success value is `SuccessValue`.** A union generates `object? Value` (the case it
   holds), and a member of the same name is CS0102. Code that read `result.Value` as `TValue` fails to compile where a
   `TValue` is required, but compiles where `object` is accepted (`Console.WriteLine`, `Should().Be(...)`,
-  `TypedResults.Ok(...)`) and then works on the case record: search for `.Value` on `ErrorOr` values.
+  `TypedResults.Ok(...)`) and then works on the case record. EOE037 (below) reports those reads.
 - **`IErrorOr` and `IErrorOr<TValue>` are removed.** A boxed `ErrorOr<T>` is an `IUnion` whose `Value` is
   `Success<T>` or the non-generic `Failure`: `if (boxed is IUnion { Value: Failure failure })`.
 - **`new ErrorOr<T>()` no longer throws.** A union constructor must chain to a generated one (CS9375), so it holds no
@@ -23,6 +23,14 @@ All notable changes to this project are documented in this file.
   `IReadOnlyDictionary<string, object>?` (it still implements that interface).
 - **Generated endpoints need the 7.0.0 runtime.** They match `Success<T>` and `Failure`; `ErrorOrX.Generators` and
   `ErrorOrX` ship together.
+
+### Added
+
+- **EOE037** (warning, ErrorOr.Generators): a read of `ErrorOr<T>.Value` outside a pattern. The union's `Value` is the
+  case (`Success<T>` or `Failure`) as `object`, so a 6.x read compiles where `object` is accepted and passes the case
+  record on. The message points to `SuccessValue` or a switch over `Success<T>` and `Failure`. Property patterns
+  (`{ Value: Failure }`), `Value` as the input of `is` or `switch`, compiler-generated operations, `nameof` and the
+  union's own members are not reported.
 
 ### Fixed
 
