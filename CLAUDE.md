@@ -30,21 +30,16 @@ ErrorOr<Todo> GetById(Guid id)  ->   app.MapGet("/todos/{id:guid}", __rd1)
                                          .RequireAuthorization("Admin")
                                          ;
 
-                                     static async Task Invoke_Ep1(HttpContext ctx)
-                                     {
-                                         var result = await Invoke_Ep1_Core(ctx);
-                                         await result.ExecuteAsync(ctx);
-                                     }
-
-                                     static Task<Results<Ok<Todo>, ...>> Invoke_Ep1_Core(...)
+                                     static Task Invoke_Ep1(HttpContext ctx)
                                      {
                                          var result = TodoApi.GetById(id);
-                                         return result switch
+                                         Results<Ok<Todo>, ...> httpResult = result switch
                                          {
                                              Failure failure => Fail(failure),
                                              Success<Todo> success => TypedResults.Ok(success.Value),
                                              null => throw new InvalidOperationException(...)
                                          };
+                                         return httpResult.ExecuteAsync(ctx);
                                      }
 ```
 
@@ -77,9 +72,9 @@ and the call throws `InvalidProgramException`. That is dotnet/roslyn 85809, fixe
 async is on (measured 2026-12-07). The runtime's statements use `case null: break;` and throw after the switch (see
 `src/ErrorOrX/ErrorOr.Switch.cs`); that workaround can go once the repository builds with SDK 11.0.101.
 
-### AOT Wrapper Pattern
+### AOT Invoker Pattern
 
-Every endpoint is a `RequestDelegate` plus a typed core:
+Every endpoint is a single `RequestDelegate` (`Invoke_EpN`):
 
 ```csharp
 // MapErrorOrEndpoints: the RequestDelegate overload, the method as metadata, explicit response metadata
@@ -90,15 +85,14 @@ var __ep1 = app.MapGet(@"/todos/{id:guid}", __rd1)
     .WithMetadata(new ProducesResponseTypeMetadata(200, typeof(Todo), new[] { "application/json" }))
     .WithMetadata(new ProducesResponseTypeMetadata(404, typeof(ProblemDetails), new[] { "application/problem+json" }));
 
-// Wrapper - the RequestDelegate: writes the core's typed result
-private static async Task Invoke_Ep1(HttpContext ctx)
+// Single RequestDelegate: binding, handler call, typed Results<...> switch, and ExecuteAsync(ctx)
+// Sync handlers return Task directly (no async state machine); async handlers use async Task.
+private static Task Invoke_Ep1(HttpContext ctx)
 {
-    var result = await Invoke_Ep1_Core(ctx);
-    await result.ExecuteAsync(ctx);
+    var result = TodoApi.GetById(id);
+    Results<Ok<Todo>, NotFound<ProblemDetails>> httpResult = result switch { ... };
+    return httpResult.ExecuteAsync(ctx);
 }
-
-// Core - binding, handler call and the switch over the union; returns the typed Results<...>
-private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core(HttpContext ctx) { ... }
 ```
 
 **Why** (measured 2026-12-07, SDK 11.0.100):
@@ -111,7 +105,7 @@ private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core
   carry no `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]`, and `MapErrorOrEndpoints` has no suppression, so a
   generated call that reaches reflection again warns at publish.
 - `EndpointMetadataApiDescriptionProvider` lists only endpoints that carry a `MethodInfo`; ASP.NET adds one for
-  `Delegate` handlers, not for `RequestDelegate`s. `.WithMetadata(__rdN.Method)` puts the wrapper's method there, so
+  `Delegate` handlers, not for `RequestDelegate`s. `.WithMetadata(__rdN.Method)` puts the invoker's method there, so
   the endpoint stays in the OpenAPI document.
 - Nothing infers response types from the `Results<...>` union any more, so `EndpointMetadataEmitter` states them all:
   a body-less response is `typeof(void)` (ApiExplorer drops a `null` type), 400 is the union's 400 member
@@ -119,7 +113,9 @@ private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core
   16 paths, 22 operations, status codes, bodies and parameters across the change; the 400 schema of 15 operations
   became the `ProblemDetails` those endpoints return instead of an `anyOf` that also listed
   `HttpValidationProblemDetails`.
-- The core keeps the typed `Results<...>` return, so the compiler checks every result against the declared responses.
+- Assigning the switch expression (and `BindFail`/`BindFail415`/`Fail` local functions) to `Results<...>` keeps
+  compile-time checking of every result against the declared responses without a separate `Invoke_EpN_Core` wrapper or
+  `Task.FromResult<Results<...>>` allocations.
 - `tests/ErrorOrX.Integration.Tests/EndpointMetadataTests.cs` pins these points under JIT; `aot-publish.yml` publishes
   the sample as Native AOT and sends it requests.
 
@@ -181,7 +177,7 @@ public static ErrorOr<List<Todo>> Search([FromQuery] SearchFilter filter) => ...
 | Route validation   | EOE003-005                     | Unbound parameter, duplicate route, invalid pattern                         |
 | Binding validation | EOE006, EOE008-021             | Multiple body, invalid binding types, ambiguous binding                     |
 | Union types        | EOE022-024                     | Too many types, unknown factory, undocumented interface                     |
-| JSON/AOT           | EOE007, EOE025-026, EOE034-036 | Not serializable, missing CamelCase, missing context, validation reflection |
+| JSON/AOT           | EOE007, EOE025-026, EOE034, EOE036 | Not serializable, missing CamelCase, missing context, validation reflection |
 | API versioning     | EOE027-031                     | Version-neutral conflicts, undeclared versions                              |
 | Route/naming       | EOE032-033                     | Duplicate route params, non-PascalCase method names                         |
 | Union usage        | EOE037                         | `ErrorOr<T>.Value` (the union's case) read outside a pattern                |
@@ -283,4 +279,3 @@ Marking the union core produced 532 findings with Fprog 0.16.0 (measured 2026-12
 | Type comparison    | Roslyn `ITypeSymbol.Equals`                  | `TypeNameHelper.TypeNamesMatch()`            |
 | Route parameters   | -                                            | `RouteValidator.BuildRouteParameterLookup()` |
 | Param binding emit | `BindingCodeEmitter`                         | Emitter.cs (call directly, no wrappers)      |
-| Wrap return exprs  | `InvokerContext.WrapReturn()`                | Local functions in emit methods              |

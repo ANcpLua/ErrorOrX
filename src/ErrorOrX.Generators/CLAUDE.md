@@ -29,10 +29,10 @@ expression over its cases, `success.Value` and `failure.Errors`, with a `null` a
 code. The root `CLAUDE.md` ("Match the union's cases") gives the reasons and the compiler issue that rules out an
 exhaustive switch statement (dotnet/roslyn 85809 in SDK 11.0.100, measured 2026-12-07; expected fixed in 11.0.101).
 
-### AOT Wrapper Pattern
+### AOT Invoker Pattern
 
 ```csharp
-// MapCallEmitter: RequestDelegate overload + the wrapper's MethodInfo (OpenAPI lists only endpoints that carry one)
+// MapCallEmitter: RequestDelegate overload + the invoker's MethodInfo (OpenAPI lists only endpoints that carry one)
 global::Microsoft.AspNetCore.Http.RequestDelegate __rd1 = Invoke_Ep1;
 var __ep1 = app.MapGet(@"/todos/{id:guid}", __rd1)
     .WithName("TodoApi_GetById")
@@ -40,27 +40,22 @@ var __ep1 = app.MapGet(@"/todos/{id:guid}", __rd1)
     // EndpointMetadataEmitter: every response type, explicitly
     ...;
 
-// Wrapper - the RequestDelegate; writes the core's typed result
-private static async Task Invoke_Ep1(HttpContext ctx)
+// Single RequestDelegate: sync endpoints return ExecuteAsync(ctx) directly; async endpoints await it
+private static Task Invoke_Ep1(HttpContext ctx)
 {
-    var result = await Invoke_Ep1_Core(ctx);
-    await result.ExecuteAsync(ctx);
-}
-
-// Core - returns the typed Results<...> (sync core wraps results with Task.FromResult)
-private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core(HttpContext ctx)
-{
-    var id = Guid.Parse((string)ctx.Request.RouteValues["id"]!);
-    var result = TodoApi.GetById(id);
-    // one arm per ErrorOr<T> case; Fail maps the first error to the matching Results<...> member
-    return result switch
+    if (!TryGetRouteValue(ctx, "id", out var p0Raw) || !Guid.TryParse(p0Raw, out var p0))
+        return BindFail("id", "has invalid format").ExecuteAsync(ctx);
+    var result = TodoApi.GetById(p0);
+    // one arm per ErrorOr<T> case; typed Results<...> keeps compile-time response checking
+    Results<Ok<Todo>, NotFound<ProblemDetails>> httpResult = result switch
     {
         Failure failure => Fail(failure),
-        Success<Todo> success => Task.FromResult<Results<Ok<Todo>, NotFound<ProblemDetails>>>(TypedResults.Ok(success.Value)),
+        Success<Todo> success => TypedResults.Ok(success.Value),
         null => throw new InvalidOperationException("... returned default(ErrorOr<T>) ...")
     };
+    return httpResult.ExecuteAsync(ctx);
 
-    static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Fail(Failure failure) { /* ProblemDetails, switch on first.Type */ }
+    static Results<Ok<Todo>, NotFound<ProblemDetails>> Fail(Failure failure) { /* ProblemDetails, switch on first.Type */ }
 }
 ```
 
@@ -69,7 +64,7 @@ Native AOT (ASP.NET's Request Delegate Generator does not intercept calls anothe
 `RequestDelegate` overloads need no reflection and carry no trim/AOT attributes, so `MapErrorOrEndpoints` has no
 `[UnconditionalSuppressMessage]`. Because no factory reads the `Results<...>` union, `EndpointMetadataEmitter` writes
 every response type itself: `typeof(void)` for a body-less response, the union's 400 member, `SseItem<T>` for SSE.
-The root `CLAUDE.md` ("AOT Wrapper Pattern") has the measurements.
+The root `CLAUDE.md` ("AOT Invoker Pattern") has the measurements.
 
 ## Generator Pipeline
 
@@ -121,7 +116,7 @@ public static ErrorOr<List<Todo>> Search([AsParameters] SearchFilter filter) => 
 |------------------------------|-------------------------------------------------------|
 | `Initialize.cs`              | Generator entry, pipeline orchestration               |
 | `ParameterBinding.cs`        | Parameter classification and smart inference          |
-| `Emitter.cs`                 | Code generation (mappings, JSON context, AOT wrapper) |
+| `Emitter.cs`                 | Code generation (mappings, JSON context, AOT invoker) |
 | `MapCallEmitter.cs`          | `RequestDelegate` map call, name, MethodInfo metadata |
 | `EndpointMetadataEmitter.cs` | Tags, accepts, produces (response types), middleware  |
 | `Extractor.cs`               | Method/attribute extraction                           |
@@ -165,8 +160,7 @@ dotnet test --project tests/ErrorOrX.Generators.Tests --filter-class "*ResultsUn
 
 ```
 analyzers/dotnet/cs/
-  ErrorOrX.Generators.dll
-  ANcpLua.Roslyn.Utilities.dll  (bundled)
+  ErrorOrX.Generators.dll       (ANcpLua.Roslyn.Utilities.Sources compiled in)
 build/
   ErrorOrX.Generators.props     (MSBuild properties)
 ```

@@ -23,6 +23,15 @@ All notable changes to this project are documented in this file.
   `IReadOnlyDictionary<string, object>?` (it still implements that interface).
 - **Generated endpoints need the 7.0.0 runtime.** They match `Success<T>` and `Failure`; `ErrorOrX.Generators` and
   `ErrorOrX` ship together.
+- **Removed unused/redundant runtime APIs:**
+  - `ErrorOrFactory` (`From(TValue)`, `From<TValue>(Error)`, `From<TValue>(IReadOnlyList<Error>)`) — use implicit
+    conversions, `new Success<TValue>(...)`, `new Failure(...)`, or `.ToErrorOr()`.
+  - `EmptyBodyBehavior` — never referenced by the runtime or generator (`[AllowEmptyBody]` stays).
+  - `EndpointMetadataAttribute` — parsed into an unread bag and never emitted to endpoint metadata.
+  - `ErrorOrExtensions.ToErrorOr<TValue>(this Error[] errors)` — redundant with
+    `ToErrorOr<TValue>(this IReadOnlyList<Error> errors)` (`Error[]` implements `IReadOnlyList<Error>`).
+- **Removed diagnostic `EOE035` (`Descriptors.JsonContextMissingCamelCase`).** It was an unused duplicate of `EOE025`;
+  the generator has always reported `EOE025` for missing camelCase naming policy.
 
 ### Added
 
@@ -57,10 +66,19 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- **Collapsed generated `Invoke_EpN` + `Invoke_EpN_Core` wrapper pair into a single `Invoke_EpN(HttpContext ctx)`
+  `RequestDelegate`.** After mapping directly to `RequestDelegate` overloads, nothing inspected `Invoke_EpN_Core`;
+  compile-time `Results<...>` checking now lives on the typed local functions (`BindFail`/`BindFail415`/`Fail`) and
+  `httpResult` switch expression inside `Invoke_EpN`. Synchronous endpoints return `ExecuteAsync(ctx)` directly with no
+  async state machine or `Task.FromResult<Results<...>>` allocation, and async endpoints run one state machine instead
+  of two.
+- **`ErrorOrX` no longer pulls `Microsoft.AspNetCore.App`.** `ErrorOrX.dll` has zero ASP.NET Core assembly references
+  (only `System.Collections`, `System.Collections.Immutable`, `System.Linq`, `System.Runtime`), so non-web projects can
+  reference `ErrorOrX` without bringing in the ASP.NET Core shared framework.
 - Generated invokers match the union in one switch expression with arms for `Failure`, `Success<T>` and `null`, so
   the consumer's compiler checks completeness (CS8509). The failure handling moved into a static local function
-  `Fail`; the `Errors.Count is 0` guard is gone because a `Failure` cannot be empty. A handler that returns
-  `default(ErrorOr<T>)` throws `InvalidOperationException` naming the handler.
+  `Fail`; the unreachable `Errors.Count is 0` guard is gone from both `Fail` and `ToProblem` because a `Failure` cannot
+  be empty. A handler that returns `default(ErrorOr<T>)` throws `InvalidOperationException` naming the handler.
 - Equality is declared on the union body (a union adds none): equal cases are equal, `Failure` compares its errors in
   order, `default` equals `default`. Hash codes differ from 6.0.0.
 - ANcpLua.Fprog.Analyzers 0.16.0 runs on every project (`PrivateAssets="all"`, no package dependency): its union rules
