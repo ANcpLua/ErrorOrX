@@ -43,8 +43,9 @@ All notable changes to this project are documented in this file.
   FP0404, FP0501, FP0502 and FP0503 fail the build on a misused match over `ErrorOr<T>`, and `Error`, `ErrorType` and
   the result markers are marked `[Fprog.FunctionalCore]`.
 - Runtime switch statements end with `case null: break;` and throw after the switch: the SDK 11.0.100 compiler emits
-  invalid IL for a switch statement that names every case and `null` in a Release build of a non-async method
-  (`InvalidProgramException`, measured 2026-12-07).
+  invalid IL for a switch statement that names every case and `null` in a Release build (`InvalidProgramException`;
+  async methods too when runtime async is on). That is dotnet/roslyn 85809, expected to be fixed in SDK 11.0.101, after
+  which the workaround can go.
 
 ## [6.0.0] - 2026-12-07
 

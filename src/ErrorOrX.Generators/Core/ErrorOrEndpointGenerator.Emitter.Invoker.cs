@@ -116,8 +116,9 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     <c>Failure</c> and <c>Success&lt;TValue&gt;</c>, and a <c>null</c> arm for the empty
     ///     <c>default(ErrorOr&lt;TValue&gt;)</c> that throws. The compiler checks the switch expression for
     ///     completeness (CS8509), so a case added to the union later is reported in the consumer's build.
-    ///     A switch statement that names every case and <c>null</c> is not used: in an optimized build of a non-async
-    ///     method the SDK 11.0.100 compiler emits invalid IL for it (InvalidProgramException, measured 2026-12-07).
+    ///     A switch statement that names every case and <c>null</c> is not used: in an optimized build the SDK 11.0.100
+    ///     compiler emits invalid IL for it (InvalidProgramException, measured 2026-12-07), the compiler issue
+    ///     dotnet/roslyn 85809 that SDK 11.0.101 is expected to fix.
     /// </summary>
     private static void EmitErrorHandling(
         StringBuilder bodyCode,

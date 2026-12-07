@@ -27,7 +27,7 @@ Outputs:
 expression over its cases, `success.Value` and `failure.Errors`, with a `null` arm that throws for
 `default(ErrorOr<T>)`; the convenience members (`IsError`, `SuccessValue`, `Errors`, `Match`) stay in application
 code. The root `CLAUDE.md` ("Match the union's cases") gives the reasons and the compiler issue that rules out an
-exhaustive switch statement (SDK 11.0.100, measured 2026-12-07).
+exhaustive switch statement (dotnet/roslyn 85809 in SDK 11.0.100, measured 2026-12-07; expected fixed in 11.0.101).
 
 ### AOT Wrapper Pattern
 

@@ -212,9 +212,10 @@ string text = result switch
   and `SuccessValue` for the value. The union's own `Value` property is the case it holds.
 
 Compiler note, measured on SDK 11.0.100 (2026-12-07): a switch *statement* that names `Success<T>`, `Failure` and
-`null` and returns or throws in every section compiles, but in a Release build of a non-async method the call throws
-`InvalidProgramException`. A switch expression is not affected; in a statement, end with `case null: break;` and throw
-after the switch.
+`null` and returns or throws in every section compiles, but in a Release build the call throws
+`InvalidProgramException` (async methods too when runtime async is on). This is the compiler issue dotnet/roslyn 85809,
+fixed upstream and expected in SDK 11.0.101. A switch expression is not affected; in a statement, end with
+`case null: break;` and throw after the switch.
 
 ## Fluent API
 

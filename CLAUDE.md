@@ -67,10 +67,12 @@ completeness in the consumer's build (CS8509 when the union gains a case). The c
 `SuccessValue`, `Errors`, `Match`) throw on the wrong case and hide that check, so the generator leaves them to
 application code.
 
-A switch *statement* that names both cases and `null` is not emitted: for it the SDK 11.0.100 compiler (Roslyn
-5.12.0-1.26529.118) emits invalid IL in an optimized build of a non-async method, and the call throws
-`InvalidProgramException` (measured 2026-12-07; the runtime's statements use `case null: break;` and throw after
-the switch, see `src/ErrorOrX/ErrorOr.Switch.cs`). Recheck with a newer SDK before relying on that form.
+A switch *statement* that names both cases and `null` and returns or throws in every section is not emitted: for it
+the SDK 11.0.100 compiler (Roslyn 5.12.0-1.26529.118) emits a branch past the end of the method in an optimized build,
+and the call throws `InvalidProgramException`. That is dotnet/roslyn 85809, fixed upstream and expected in SDK
+11.0.101; it is not union-specific (closed hierarchies fail the same way) and hits async methods too when runtime
+async is on (measured 2026-12-07). The runtime's statements use `case null: break;` and throw after the switch (see
+`src/ErrorOrX/ErrorOr.Switch.cs`); that workaround can go once the repository builds with SDK 11.0.101.
 
 ### AOT Wrapper Pattern
 
