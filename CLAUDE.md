@@ -1,6 +1,5 @@
 # ErrorOrX
 
-use unions
 also check https://dev.azure.com/dnceng/public/_artifacts/feed/dotnet11/NuGet/dotnet-aspnet-codegenerator/overview/11.0.0-preview.1.26555.5 decompile with "ref help" https://github.com/ANcpLua/RefTrace 
 
 Source generator converting `ErrorOr<T>` handlers into ASP.NET Core Minimal API endpoints with full Native AOT support.
@@ -48,29 +47,41 @@ ErrorOr<Todo> GetById(Guid id)  ->       .WithName("TodoApi_GetById")
                                      static Task<Results<Ok<Todo>, ...>> Invoke_Ep1_Core(...)
                                      {
                                          var result = TodoApi.GetById(id);
-                                         if (result.IsError) return ToProblem(result.Errors);
-                                         return TypedResults.Ok(result.Value);
+                                         return result switch
+                                         {
+                                             Failure failure => Fail(failure),
+                                             Success<Todo> success => TypedResults.Ok(success.Value),
+                                             null => throw new InvalidOperationException(...)
+                                         };
                                      }
 ```
 
 ## Core Generator Patterns
 
-### Minimal Interface Principle
+### Match the union's cases
 
-Generated code uses ONLY `IsError`, `Errors`, `Value` from `ErrorOr<T>`:
+`ErrorOr<T>` is the C# 15 union `ErrorOr<T>(Success<T>, Failure)` (on `main` since 2026-12-07, ships with 7.0.0).
+Generated code reads it only through its cases: one switch expression with an arm per case and a `null` arm for
+`default(ErrorOr<T>)`, reading `success.Value` and `failure.Errors`:
 
 ```csharp
-// CORRECT - minimal interface
-if (result.IsError) return ToProblem(result.Errors);
-return TypedResults.Ok(result.Value);
-
-// NEVER emit - creates coupling to convenience API
-return result.Match(
-    value => TypedResults.Ok(value),
-    errors => ToProblem(errors));
+return result switch
+{
+    global::ErrorOr.Failure failure => Fail(failure), // ToProblem(failure.Errors) without a Results<...> union
+    global::ErrorOr.Success<global::Todo> success => TypedResults.Ok(success.Value),
+    null => throw new global::System.InvalidOperationException("... returned default(ErrorOr<T>) ...")
+};
 ```
 
-**Why**: Reduces runtime coupling, portable code, consistent across all code paths.
+**Why**: the case arms couple the output to the union's shape alone, and the compiler checks the switch for
+completeness in the consumer's build (CS8509 when the union gains a case). The convenience members (`IsError`,
+`SuccessValue`, `Errors`, `Match`) throw on the wrong case and hide that check, so the generator leaves them to
+application code.
+
+A switch *statement* that names both cases and `null` is not emitted: for it the SDK 11.0.100 compiler (Roslyn
+5.12.0-1.26529.118) emits invalid IL in an optimized build of a non-async method, and the call throws
+`InvalidProgramException` (measured 2026-12-07; the runtime's statements use `case null: break;` and throw after
+the switch, see `src/ErrorOrX/ErrorOr.Switch.cs`). Recheck with a newer SDK before relying on that form.
 
 ### AOT Wrapper Pattern
 
@@ -225,6 +236,23 @@ tests/
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
 | xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |
 | AwesomeAssertions                | ANcpLua.NET.Sdk                                        | Fluent assertions               |
+| ANcpLua.Fprog.Analyzers          | `Version.props` `ANcpLuaFprogAnalyzersVersion`         | Union rules, functional core    |
+
+## Union rules and the functional core
+
+`Directory.Build.targets` runs ANcpLua.Fprog.Analyzers on every project (`PrivateAssets="all"`, so packages don't
+depend on it). Its union rules check every match over `ErrorOr<T>`: FP0404 (a `default` or `new()` union), FP0501
+(a catch-all arm), FP0502 (a switch statement that misses a case) and FP0503 (`is`/`as` picking one case). They
+report warnings, which `TreatWarningsAsErrors` turns into build errors here. Match with a `switch` that names
+`Success<T>`, `Failure` and `null`. `tests/ErrorOrX.Tests/ErrorOr/ErrorOr.DefaultTests.cs` creates the empty union
+on purpose, so `.editorconfig` switches FP0404 off for that file alone.
+
+`Error`, `ErrorType` and the result markers (`Success`, `Created`, `Updated`, `Deleted`, `Result`) carry
+`[Fprog.FunctionalCore]`, so a finding of the functional rules (pure, immutable, total) in them fails the build;
+`FunctionalCoreTests` pins that list, because removing a mark takes a type out of the checks without a diagnostic.
+`ErrorOr<T>`, `Success<T>` and `Failure` are outside the core: the empty union and invalid arguments throw
+(FP0301), the async members return tasks (FP0802), the void members and `Deconstruct` return nothing (FP0101).
+Marking the union core produced 532 findings with Fprog 0.16.0 (measured 2026-12-07).
 
 ## Before Writing New Code
 

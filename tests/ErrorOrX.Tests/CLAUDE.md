@@ -17,10 +17,14 @@ dotnet test --project tests/ErrorOrX.Tests --filter-method "*Should_Return_Value
 | Test File                       | Coverage                           |
 |---------------------------------|------------------------------------|
 | `ErrorOr.InstantiationTests.cs` | Construction, implicit conversions |
-| `ErrorOr.EqualityTests.cs`      | IEquatable, operators              |
-| `ErrorOr.HashCodeTests.cs`      | GetHashCode consistency            |
+| `ErrorOr.UnionTests.cs`         | Cases, conversions, matching       |
+| `ErrorOr.DefaultTests.cs`       | default(ErrorOr<T>) and new()      |
+| `ErrorOr.EqualityTests.cs`      | Equality, hash codes, operators    |
 | `ErrorOr.ImmutabilityTests.cs`  | Immutability guarantees            |
-| `ErrorOr.InterfaceTests.cs`     | IErrorOr non-generic interface     |
+| `ErrorOr.InterfaceTests.cs`     | IUnion and IEquatable views        |
+| `FunctionalCoreTests.cs`        | Which types are functional core    |
+
+`ErrorOr.DefaultTests.cs` creates the empty union on purpose; `.editorconfig` switches FP0404 off for that file.
 
 ### Fluent API
 
@@ -57,7 +61,7 @@ public void Method_Scenario_ExpectedBehavior()
 
     // Assert
     result.IsError.Should().BeFalse();
-    result.Value.Should().Be(expected);
+    result.SuccessValue.Should().Be(expected);
 }
 ```
 

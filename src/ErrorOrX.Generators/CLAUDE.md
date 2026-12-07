@@ -21,18 +21,13 @@ Outputs:
 
 ## Core Generator Patterns
 
-### Minimal Interface Principle
+### Match the union's cases
 
-Generated code uses ONLY `IsError`, `Errors`, `Value`:
-
-```csharp
-// CORRECT
-if (result.IsError) return ToProblem(result.Errors);
-return TypedResults.Ok(result.Value);
-
-// NEVER emit
-return result.Match(value => TypedResults.Ok(value), errors => ToProblem(errors));
-```
+`ErrorOr<T>` is the C# 15 union `ErrorOr<T>(Success<T>, Failure)`. Generated code reads it through one switch
+expression over its cases, `success.Value` and `failure.Errors`, with a `null` arm that throws for
+`default(ErrorOr<T>)`; the convenience members (`IsError`, `SuccessValue`, `Errors`, `Match`) stay in application
+code. The root `CLAUDE.md` ("Match the union's cases") gives the reasons and the compiler issue that rules out an
+exhaustive switch statement (SDK 11.0.100, measured 2026-12-07).
 
 ### AOT Wrapper Pattern
 
@@ -49,9 +44,15 @@ private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core
 {
     var id = Guid.Parse((string)ctx.Request.RouteValues["id"]!);
     var result = TodoApi.GetById(id);
-    // minimal interface (IsError/Errors/Value); the error maps to the matching union member
-    if (result.IsError) return Task.FromResult<Results<Ok<Todo>, NotFound<ProblemDetails>>>(ToProblem(result.Errors));
-    return Task.FromResult<Results<Ok<Todo>, NotFound<ProblemDetails>>>(TypedResults.Ok(result.Value));
+    // one arm per ErrorOr<T> case; Fail maps the first error to the matching Results<...> member
+    return result switch
+    {
+        Failure failure => Fail(failure),
+        Success<Todo> success => Task.FromResult<Results<Ok<Todo>, NotFound<ProblemDetails>>>(TypedResults.Ok(success.Value)),
+        null => throw new InvalidOperationException("... returned default(ErrorOr<T>) ...")
+    };
+
+    static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Fail(Failure failure) { /* ProblemDetails, switch on first.Type */ }
 }
 ```
 

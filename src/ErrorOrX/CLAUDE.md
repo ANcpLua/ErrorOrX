@@ -6,20 +6,30 @@ Runtime types for the ErrorOrX library. Target: `net11.0`, Namespace: `ErrorOr`.
 
 ### `ErrorOr<T>`
 
-Discriminated union representing success value or error list.
+The C# 15 union `public readonly union ErrorOr<TValue>(Success<TValue>, Failure)` (7.0.0). `Success<TValue>` holds a
+non-null value; `Failure` holds one or more errors and is not generic, so a failure passes between `ErrorOr` types
+unchanged. A union adds no equality, so `ErrorOr.Equality.cs` declares it (equal cases are equal).
 
 ```csharp
 ErrorOr<User> result = await GetUserAsync(id);
 
-// Minimal interface (used by generator)
-if (result.IsError) return ToProblem(result.Errors);
-return TypedResults.Ok(result.Value);
+// Match the cases (what the generator emits)
+return result switch
+{
+    Success<User> success => TypedResults.Ok(success.Value),
+    Failure failure => ToProblem(failure.Errors),
+    null => throw new InvalidOperationException("default(ErrorOr<User>)")
+};
 
 // Fluent API (for application code)
 return result
     .Then(user => ValidateUser(user))
     .Else(errors => LogErrors(errors));
 ```
+
+The union's generated `Value` property is the case it holds (`object?`), so the typed success value is
+`SuccessValue`; the name `Value` is taken (CS0102). `default(ErrorOr<T>)` and `new ErrorOr<T>()` hold no case: every
+member throws `InvalidOperationException` on it except `Equals`, `GetHashCode` and `ToString`.
 
 ### `Error`
 
@@ -91,18 +101,18 @@ record.OrValidation("Record is invalid");
 ```
 src/ErrorOrX/
   Error.cs                      # Error record struct and factories
-  ErrorOr.cs                    # Main ErrorOr<T> struct
+  ErrorOr.cs                    # The ErrorOr<T> union and its accessors
+  ErrorOr.Cases.cs              # The cases Success<T> and Failure
   ErrorOr.Then.cs               # Then chaining
   ErrorOr.Else.cs               # Else fallback
   ErrorOr.Match.cs              # Match transformation
   ErrorOr.Switch.cs             # Switch side effects
   ErrorOr.FailIf.cs             # Conditional failure
   ErrorOr.OrExtensions.cs       # Or* nullable conversion
-  ErrorOr.Equality.cs           # IEquatable implementation
-  ErrorOr.ImplicitConverters.cs # T -> ErrorOr<T>, Error -> ErrorOr<T>
+  ErrorOr.Equality.cs           # Equals, GetHashCode, == and != on the union body
+  ErrorOr.ImplicitConverters.cs # T, Error and Error[] -> ErrorOr<T>
   ErrorType.cs                  # ErrorType enum
   Results.cs                    # Marker types (Deleted, Updated, etc.)
-  IErrorOr.cs                   # Non-generic interface
 ```
 
 ## Package Flow

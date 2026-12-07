@@ -36,6 +36,9 @@ Verify diagnostics are emitted correctly:
 | EOE021     | Ambiguous parameter binding                  |
 | EOE034-036 | Validation reflection, JSON context warnings |
 
+`FprogUnionRulesTests` runs the ANcpLua.Fprog.Analyzers DLL the build references over code that matches on
+`ErrorOr<T>` and checks FP0404, FP0501, FP0502, FP0503 and the compiler's CS8509.
+
 ## Snapshot Testing
 
 Uses `ANcpLua.Roslyn.Utilities.Testing` for generator snapshot verification:

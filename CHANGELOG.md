@@ -4,6 +4,48 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`ErrorOr<TValue>` is a C# 15 union**, `public readonly union ErrorOr<TValue>(Success<TValue>, Failure)`, instead
+  of a `readonly record struct`. The new case types are `Success<TValue>` (the value, never null) and `Failure` (one
+  or more errors, not generic, so a failure passes between `ErrorOr` types unchanged). Match the cases with a
+  `switch`; implicit conversions from a value, an `Error` and an `Error[]` stay.
+- **`Value` is the union's case, the success value is `SuccessValue`.** A union generates `object? Value` (the case it
+  holds), and a member of the same name is CS0102. Code that read `result.Value` as `TValue` fails to compile where a
+  `TValue` is required, but compiles where `object` is accepted (`Console.WriteLine`, `Should().Be(...)`,
+  `TypedResults.Ok(...)`) and then works on the case record: search for `.Value` on `ErrorOr` values.
+- **`IErrorOr` and `IErrorOr<TValue>` are removed.** A boxed `ErrorOr<T>` is an `IUnion` whose `Value` is
+  `Success<T>` or the non-generic `Failure`: `if (boxed is IUnion { Value: Failure failure })`.
+- **`new ErrorOr<T>()` no longer throws.** A union constructor must chain to a generated one (CS9375), so it holds no
+  case like `default(ErrorOr<T>)`; every member except `Equals`, `GetHashCode` and `ToString` throws
+  `InvalidOperationException` on first use.
+- **`Error.Metadata` is `ImmutableSortedDictionary<string, object>?`** in ordinal key order, instead of
+  `IReadOnlyDictionary<string, object>?` (it still implements that interface).
+- **Generated endpoints need the 7.0.0 runtime.** They match `Success<T>` and `Failure`; `ErrorOrX.Generators` and
+  `ErrorOrX` ship together.
+
+### Fixed
+
+- `Error.GetHashCode` hashed metadata in insertion order, so two equal errors whose metadata was added in a different
+  order hashed differently and `HashSet<Error>` or dictionary lookups missed them (6.0.0: `Equals` true, hashes
+  1764327225 and 657074707). Metadata is held in ordinal key order, so ProblemDetails extensions also come out in
+  that order.
+
+### Changed
+
+- Generated invokers match the union in one switch expression with arms for `Failure`, `Success<T>` and `null`, so
+  the consumer's compiler checks completeness (CS8509). The failure handling moved into a static local function
+  `Fail`; the `Errors.Count is 0` guard is gone because a `Failure` cannot be empty. A handler that returns
+  `default(ErrorOr<T>)` throws `InvalidOperationException` naming the handler.
+- Equality is declared on the union body (a union adds none): equal cases are equal, `Failure` compares its errors in
+  order, `default` equals `default`. Hash codes differ from 6.0.0.
+- ANcpLua.Fprog.Analyzers 0.16.0 runs on every project (`PrivateAssets="all"`, no package dependency): its union rules
+  FP0404, FP0501, FP0502 and FP0503 fail the build on a misused match over `ErrorOr<T>`, and `Error`, `ErrorType` and
+  the result markers are marked `[Fprog.FunctionalCore]`.
+- Runtime switch statements end with `case null: break;` and throw after the switch: the SDK 11.0.100 compiler emits
+  invalid IL for a switch statement that names every case and `null` in a Release build of a non-async method
+  (`InvalidProgramException`, measured 2026-12-07).
+
 ## [6.0.0] - 2026-12-07
 
 ### Breaking

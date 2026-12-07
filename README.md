@@ -9,7 +9,7 @@ Native AOT support.
 
 ## Features
 
-- **Discriminated Unions** — `ErrorOr<T>` represents success or a list of typed errors
+- **Discriminated Unions** — `ErrorOr<T>` holds a value or a list of typed errors; from 7.0.0 it is a C# 15 `union`
 - **Fluent API** — `Then`, `Else`, `Match`, `Switch`, `FailIf`
 - **Nullable Extensions** — `OrNotFound()`, `OrValidation()`, …
 - **Source Generator** — Auto-generates `MapErrorOrEndpoints()` from attributed static methods
@@ -33,6 +33,10 @@ Includes the `ErrorOrX` runtime as a transitive dependency.
 **Versions.** 6.0.0 targets .NET 11 (`net11.0`) and needs the .NET 11 SDK. 5.4.3 is the last release for
 .NET 10 (`net10.0`); with 5.4.3 the Quick Start below also needs `dotnet add package Microsoft.AspNetCore.OpenApi`,
 because 5.4.3 generates its OpenAPI transformers even when that package is missing.
+
+**7.0.0 (unreleased).** `main` turns `ErrorOr<T>` into a C# 15 union with the cases `Success<T>` and `Failure`
+("Matching `ErrorOr<T>`" below). It ships with 7.0.0; as of 2026-12-07 the current release on NuGet is 6.0.0, whose
+`ErrorOr<T>` is a record struct with a `Value` property. [CHANGELOG.md](CHANGELOG.md) lists the breaking changes.
 
 ## Quick Start
 
@@ -181,6 +185,37 @@ Error code is auto-generated from the type name (e.g., `Todo.NotFound`).
 
 Usage in context: [`Domain/TodoService.cs`](samples/ErrorOrX.Samples.Api/Domain/TodoService.cs).
 
+## Matching `ErrorOr<T>` (7.0.0)
+
+From 7.0.0, `ErrorOr<T>` is the C# 15 union `ErrorOr<T>(Success<T>, Failure)`: `Success<T>` holds the value, `Failure`
+holds one or more `Error`s. Match it with a `switch` that names both cases; the compiler reports a missing case
+(CS8509):
+
+```csharp
+ErrorOr<Todo> result = svc.GetById(id);
+
+string text = result switch
+{
+    Success<Todo> found => found.Value.Title,
+    Failure failure => $"{failure.Errors.Count} error(s), first: {failure.Errors[0].Code}",
+    null => throw new InvalidOperationException("default(ErrorOr<Todo>) holds no case")
+};
+```
+
+- Values, errors and error arrays convert implicitly as before: `return todo;`, `return Error.NotFound(...);`.
+- `Failure` is not generic, so a method returning another `ErrorOr<…>` passes it on unchanged:
+  `case Failure failure: return failure;`
+  ([`AdvancedErrorHandlingApi.cs:82-91`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L82-L91)).
+- `default(ErrorOr<T>)` holds no case. Every member throws `InvalidOperationException` on it, except `Equals`,
+  `GetHashCode` and `ToString`, so add the `null` arm where such a value can arrive.
+- The accessors stay for code that checks first: `IsError`, `IsSuccess`, `Errors`, `FirstError`, `ErrorsOrEmpty`,
+  and `SuccessValue` for the value. The union's own `Value` property is the case it holds.
+
+Compiler note, measured on SDK 11.0.100 (2026-12-07): a switch *statement* that names `Success<T>`, `Failure` and
+`null` and returns or throws in every section compiles, but in a Release build of a non-async method the call throws
+`InvalidProgramException`. A switch expression is not affected; in a statement, end with `case null: break;` and throw
+after the switch.
+
 ## Fluent API
 
 Chain operations railway-style — errors short-circuit the pipeline. Each operator has a worked endpoint in the sample:
@@ -191,7 +226,8 @@ Chain operations railway-style — errors short-circuit the pipeline. Each opera
 | `FailIf`           | [`AdvancedErrorHandlingApi.cs:17-21`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L17-L21) (single) · [`:41-45`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L41-L45) (chained) |
 | `Else`             | [`AdvancedErrorHandlingApi.cs:25-26`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L25-L26)                                            |
 | `Match`            | [`AdvancedErrorHandlingApi.cs:31-34`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L31-L34)                                            |
-| `Switch`           | [`AdvancedErrorHandlingApi.cs:93-97`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L93-L97)                                            |
+| `Switch`           | [`AdvancedErrorHandlingApi.cs:100-104`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L100-L104)                                        |
+| `switch` over the cases | [`AdvancedErrorHandlingApi.cs:82-91`](samples/ErrorOrX.Samples.Api/AdvancedErrorHandlingApi.cs#L82-L91)                                       |
 
 ## Result Markers
 
