@@ -24,7 +24,7 @@
     <!-- Dependency versions -->
     <PropertyGroup>
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
-        <MeziantouAnalyzerVersion>3.0.190</MeziantouAnalyzerVersion>
+        <MeziantouAnalyzerVersion>3.0.344</MeziantouAnalyzerVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
         <ANcpLuaRoslynUtilitiesVersion>5.0.1</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
