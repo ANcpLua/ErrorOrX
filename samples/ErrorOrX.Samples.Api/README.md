@@ -23,12 +23,12 @@ source-generated ASP.NET Core Minimal API integration.
 
 ### ✅ ErrorOr Extensions
 
-- `.OrNotFound()` - Convert nullable to `ErrorOr<T>` with NotFound error (TodoService.cs:20)
+- `.OrNotFound()` - Convert nullable to `ErrorOr<T>` with NotFound error (`TodoService.GetByIdAsync`)
 - Automatic error code generation from type names (`"Todo.NotFound"`)
 
 ### ✅ Result Markers
 
-- `Updated` - 200 OK for successful updates
+- `Updated` - 204 No Content for successful updates
 - `Deleted` - 204 No Content for successful deletions
 
 ## Project Structure
@@ -39,12 +39,12 @@ ErrorOrX.Samples.Api/
 ├── AppJsonSerializerContext.cs     # AOT-compatible JSON serialization (Todo + Order types)
 ├── requests.http                   # .http file for testing Order endpoints
 ├── TodoApi.cs                      # Todo endpoint handlers
-├── SmartBindingApi.cs              # Smart parameter binding demos
 ├── AdvancedErrorHandlingApi.cs     # Railway-Oriented Programming patterns
+├── AdminApi.cs                     # [Authorize], [EnableRateLimiting], [OutputCache], [EnableCors]
 ├── OrderApi.cs                     # Order endpoint handlers (DataAnnotations + AddValidation())
 └── Domain/
     ├── ITodoService.cs             # Todo interface with [ReturnsError] attributes
-    ├── TodoService.cs              # Todo implementation using .OrNotFound()
+    ├── TodoService.cs              # In-memory todo store using .OrNotFound()
     ├── Todo.cs                     # Todo domain models
     ├── IOrderService.cs            # Order service interface + implementation
     └── CreateOrderRequest.cs       # Order DTOs with DataAnnotations ([Required], [EmailAddress], [Range])
@@ -57,10 +57,14 @@ ErrorOrX.Samples.Api/
 cd samples/ErrorOrX.Samples.Api
 dotnet run
 
-# Test endpoints
+# Test endpoints (second terminal)
 curl http://localhost:5000/api/todos
-curl http://localhost:5000/api/todos/{guid}
+curl http://localhost:5000/api/todos/550e8400-e29b-41d4-a716-446655440000
 ```
+
+The todo and order stores are in-memory singletons (registered in `Program.cs`), so an item created with `POST` can be
+read back with `GET`. They are seeded with fixed IDs, so the requests above and in `requests.http` work as written; all
+changes are lost when the app stops.
 
 ### OpenAPI Documentation
 
@@ -109,8 +113,10 @@ public interface ITodoService
 ```csharp
 public async Task<ErrorOr<Todo>> GetByIdAsync(Guid id, CancellationToken ct)
 {
-    await Task.Delay(10, ct);
-    return _todos.Find(t => t.Id == id).OrNotFound($"Todo {id} not found");
+    await Task.Delay(10, ct); // Simulate I/O
+    Todo? todo;
+    lock (_gate) todo = _todos.Find(t => t.Id == id);
+    return todo.OrNotFound($"Todo {id} not found");
 }
 ```
 
@@ -165,10 +171,18 @@ With `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>`, generated 
 
 ```
 obj/GeneratedFiles/ErrorOrX.Generators/
-├── ErrorOrEndpointMappings.cs         # MapErrorOrEndpoints() implementation
-├── ErrorOrEndpointAttributes.Mappings.g.cs  # Attribute definitions
-└── OpenApiTransformers.g.cs           # XML doc → OpenAPI integration
+├── ErrorOr.Generators.ErrorOrEndpointGenerator/
+│   ├── ErrorOrEndpointMappings.cs              # MapErrorOrEndpoints() and AddErrorOrEndpoints()
+│   ├── ErrorOrEndpointAttributes.Mappings.g.cs # [Get], [Post], [ReturnsError], … definitions
+│   ├── ErrorOrEndpointOptions.g.cs             # Fluent builder (UseJsonContext, WithCamelCase, …)
+│   ├── ErrorOrEndpoints.GlobalUsings.g.cs      # global using ErrorOr.Generated
+│   └── ErrorOrValidationResolver.g.cs          # DataAnnotations validation for request types
+└── ErrorOr.Generators.OpenApiTransformerGenerator/
+    └── OpenApiTransformers.g.cs                # AddErrorOrOpenApi(): XML docs → OpenAPI
 ```
+
+`OpenApiTransformers.g.cs` is generated only when the project references `Microsoft.AspNetCore.OpenApi`, as this
+sample does.
 
 ## Response Examples
 
@@ -195,11 +209,9 @@ GET /api/todos/00000000-0000-0000-0000-000000000000
 ```json
 {
   "type": "https://httpstatuses.io/404",
-  "title": "Not Found",
+  "title": "Todo.NotFound",
   "status": 404,
-  "detail": "Todo 00000000-0000-0000-0000-000000000000 not found",
-  "code": "Todo.NotFound",
-  "traceId": "00-abc123..."
+  "detail": "Todo 00000000-0000-0000-0000-000000000000 not found"
 }
 ```
 

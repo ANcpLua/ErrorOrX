@@ -6,8 +6,9 @@ builder.Services
     .AddErrorOrOpenApi()
     .AddValidation()
     .AddSingleton(TimeProvider.System)
-    .AddScoped<ITodoService, TodoService>()
-    .AddScoped<IOrderService, OrderService>();
+    // Singletons: the in-memory stores must outlive a request, or GET by id never finds what POST created.
+    .AddSingleton<ITodoService, TodoService>()
+    .AddSingleton<IOrderService, OrderService>();
 
 builder.Services.AddErrorOrEndpoints()
     .UseJsonContext<AppJsonSerializerContext>()
