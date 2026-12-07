@@ -22,15 +22,18 @@ Convert `ErrorOr<T>` handlers into fully-wired ASP.NET endpoints:
 
 ```
 User writes:                         Generator produces:
-[Get("/todos/{id:guid}")]             app.MapGet("/todos/{id:guid}", (Delegate)Invoke_Ep1)
-ErrorOr<Todo> GetById(Guid id)  ->       .WithName("TodoApi_GetById")
+[Get("/todos/{id:guid}")]             RequestDelegate __rd1 = Invoke_Ep1;
+ErrorOr<Todo> GetById(Guid id)  ->   app.MapGet("/todos/{id:guid}", __rd1)
+                                         .WithName("TodoApi_GetById")
+                                         .WithMetadata(__rd1.Method)
                                          .WithMetadata(new ProducesResponseTypeMetadata(...))
                                          .RequireAuthorization("Admin")
                                          ;
 
-                                     static async Task<Results<Ok<Todo>, ...>> Invoke_Ep1(HttpContext ctx)
+                                     static async Task Invoke_Ep1(HttpContext ctx)
                                      {
-                                         return await Invoke_Ep1_Core(ctx);
+                                         var result = await Invoke_Ep1_Core(ctx);
+                                         await result.ExecuteAsync(ctx);
                                      }
 
                                      static Task<Results<Ok<Todo>, ...>> Invoke_Ep1_Core(...)
@@ -76,25 +79,49 @@ async is on (measured 2026-12-07). The runtime's statements use `case null: brea
 
 ### AOT Wrapper Pattern
 
-Two-method pattern ensures Native AOT compatibility and OpenAPI visibility:
+Every endpoint is a `RequestDelegate` plus a typed core:
 
 ```csharp
-// Wrapper - returns typed Results<...> for OpenAPI metadata
-// MapGet uses (Delegate)Invoke_Ep1 to force the Delegate overload
-private static async Task<Results<Ok<Todo>, NotFound<PD>>> Invoke_Ep1(HttpContext ctx)
+// MapErrorOrEndpoints: the RequestDelegate overload, the method as metadata, explicit response metadata
+RequestDelegate __rd1 = Invoke_Ep1;
+var __ep1 = app.MapGet(@"/todos/{id:guid}", __rd1)
+    .WithName("TodoApi_GetById")
+    .WithMetadata(__rd1.Method)
+    .WithMetadata(new ProducesResponseTypeMetadata(200, typeof(Todo), new[] { "application/json" }))
+    .WithMetadata(new ProducesResponseTypeMetadata(404, typeof(ProblemDetails), new[] { "application/problem+json" }));
+
+// Wrapper - the RequestDelegate: writes the core's typed result
+private static async Task Invoke_Ep1(HttpContext ctx)
 {
-    return await Invoke_Ep1_Core(ctx);
+    var result = await Invoke_Ep1_Core(ctx);
+    await result.ExecuteAsync(ctx);
 }
 
-// Core - returns typed Results<...> with handler logic
-private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core(HttpContext ctx)
-{
-    // ... handler logic using minimal interface
-}
+// Core - binding, handler call and the switch over the union; returns the typed Results<...>
+private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core(HttpContext ctx) { ... }
 ```
 
-**Why**: Without `(Delegate)` cast, `Func<HttpContext, Task<T>>` matches `RequestDelegate` — endpoints become invisible
-to OpenAPI. The cast forces `RequestDelegateFactory` to process the delegate, enabling typed return inspection.
+**Why** (measured 2026-12-07, SDK 11.0.100):
+
+- The `Delegate` overloads of `MapGet`/`MapPost`/… build the endpoint with `RequestDelegateFactory`, which uses
+  reflection. ASP.NET Core's Request Delegate Generator replaces that only for calls written in user source; it cannot
+  intercept a call another generator emits. Up to 6.0.0 the generator passed `(Delegate)Invoke_EpN` and hid the
+  resulting IL2026/IL3050 with `[UnconditionalSuppressMessage]`, so a Native AOT publish was clean and every endpoint
+  failed at run time (`NotSupportedException` for `Task<Results<...>>` JSON metadata). The `RequestDelegate` overloads
+  carry no `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]`, and `MapErrorOrEndpoints` has no suppression, so a
+  generated call that reaches reflection again warns at publish.
+- `EndpointMetadataApiDescriptionProvider` lists only endpoints that carry a `MethodInfo`; ASP.NET adds one for
+  `Delegate` handlers, not for `RequestDelegate`s. `.WithMetadata(__rdN.Method)` puts the wrapper's method there, so
+  the endpoint stays in the OpenAPI document.
+- Nothing infers response types from the `Results<...>` union any more, so `EndpointMetadataEmitter` states them all:
+  a body-less response is `typeof(void)` (ApiExplorer drops a `null` type), 400 is the union's 400 member
+  (`HttpValidationProblemDetails` or `ProblemDetails`), SSE is `SseItem<T>`. The sample's OpenAPI document kept its
+  16 paths, 22 operations, status codes, bodies and parameters across the change; the 400 schema of 15 operations
+  became the `ProblemDetails` those endpoints return instead of an `anyOf` that also listed
+  `HttpValidationProblemDetails`.
+- The core keeps the typed `Results<...>` return, so the compiler checks every result against the declared responses.
+- `tests/ErrorOrX.Integration.Tests/EndpointMetadataTests.cs` pins these points under JIT; `aot-publish.yml` publishes
+  the sample as Native AOT and sends it requests.
 
 ### Middleware Emission
 

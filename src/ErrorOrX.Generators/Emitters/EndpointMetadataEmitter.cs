@@ -69,6 +69,13 @@ internal static class EndpointMetadataEmitter
     ///     Emits ProducesResponseTypeMetadata for OpenAPI documentation.
     ///     AOT-safe: Uses WithMetadata instead of .Produces().
     /// </summary>
+    /// <remarks>
+    ///     The endpoint is mapped as a <c>RequestDelegate</c>, so <c>RequestDelegateFactory</c> never reads the
+    ///     <c>Results&lt;...&gt;</c> union and these lines are the endpoint's only response metadata. They therefore
+    ///     state what the generated code returns: a response without a body is typed <c>void</c> (ApiExplorer drops an
+    ///     entry whose type is <c>null</c>), an SSE stream is <c>SseItem&lt;T&gt;</c> like
+    ///     <c>ServerSentEventsResult&lt;T&gt;</c> declares it, and 400 names the union's 400 member.
+    /// </remarks>
     private static void EmitProducesMetadata(StringBuilder code, in EndpointDescriptor ep, string indent, int maxArity)
     {
         // SSE endpoints have special content type
@@ -77,7 +84,11 @@ internal static class EndpointMetadataEmitter
             code.Append(indent)
                 .Append(".WithMetadata(new ")
                 .Append(WellKnownTypes.Fqn.ProducesResponseTypeMetadata)
-                .AppendLine("(200, null, new[] { \"text/event-stream\" }))");
+                .Append("(200, typeof(")
+                .Append(ep.Sse.SseItemTypeFqn is { } itemFqn
+                    ? $"global::System.Net.ServerSentEvents.SseItem<{itemFqn}>"
+                    : "void")
+                .AppendLine("), new[] { \"text/event-stream\" }))");
             return;
         }
 
@@ -100,35 +111,35 @@ internal static class EndpointMetadataEmitter
             ep.Middleware,
             ep.HasParameterValidation);
 
-        // Always emit explicit Produces metadata for OpenAPI visibility.
-        // The wrapper uses RequestDelegate signature (returns Task), so ASP.NET Core's
-        // RequestDelegateFactory never inspects the union return type for metadata.
         // Success response
         EmitProducesMetadataLine(code, indent, successInfo.StatusCode,
             successInfo.HasBody ? ep.SuccessTypeFqn : null,
             WellKnownTypes.Constants.ContentTypeJson);
 
-        // Error responses
+        // Error responses. 400 is ValidationProblem (HttpValidationProblemDetails) when the endpoint can report
+        // validation errors and BadRequest<ProblemDetails> otherwise, the same choice BindFail and the union make.
+        var badRequestTypeFqn = unionResult.UsesValidationProblemFor400
+            ? WellKnownTypes.Fqn.HttpValidationProblemDetails
+            : WellKnownTypes.Fqn.ProblemDetails;
         foreach (var statusCode in unionResult.ExplicitProduceCodes.AsImmutableArray().Distinct()
                      .OrderBy(static x => x))
         {
             EmitProducesMetadataLine(code, indent, statusCode,
-                statusCode == 400
-                    ? WellKnownTypes.Fqn.HttpValidationProblemDetails
-                    : WellKnownTypes.Fqn.ProblemDetails,
+                statusCode == 400 ? badRequestTypeFqn : WellKnownTypes.Fqn.ProblemDetails,
                 WellKnownTypes.Constants.ContentTypeProblemJson);
         }
     }
 
     /// <summary>
-    ///     Emits a single ProducesResponseTypeMetadata line.
+    ///     Emits a single ProducesResponseTypeMetadata line; a response without a body is typed <c>void</c>, as the
+    ///     framework's own <c>NoContent</c> and <c>Ok</c> results declare it.
     /// </summary>
     private static void EmitProducesMetadataLine(StringBuilder code, string indent, int statusCode, string? typeFqn,
         string contentType)
     {
         code.AppendLine(typeFqn is not null
             ? $"{indent}.WithMetadata(new {WellKnownTypes.Fqn.ProducesResponseTypeMetadata}({statusCode}, typeof({typeFqn}), new[] {{ \"{contentType}\" }}))"
-            : $"{indent}.WithMetadata(new {WellKnownTypes.Fqn.ProducesResponseTypeMetadata}({statusCode}))");
+            : $"{indent}.WithMetadata(new {WellKnownTypes.Fqn.ProducesResponseTypeMetadata}({statusCode}, typeof(void)))");
     }
 
     /// <summary>

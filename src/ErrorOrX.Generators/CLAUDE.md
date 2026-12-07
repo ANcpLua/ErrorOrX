@@ -14,7 +14,7 @@ public static ErrorOr<Todo> GetById(Guid id) => ...
 Outputs:
 
 - `MapErrorOrEndpoints()` extension method
-- Typed `Results<...>` union for OpenAPI
+- Typed `Results<...>` union per endpoint, with explicit OpenAPI response metadata
 - Automatic parameter binding with smart inference
 - Middleware attribute emission
 - JSON serialization context (optional)
@@ -32,14 +32,22 @@ exhaustive switch statement (dotnet/roslyn 85809 in SDK 11.0.100, measured 2026-
 ### AOT Wrapper Pattern
 
 ```csharp
-// Wrapper - always async; returns the typed Results<...> for OpenAPI visibility
-// MapGet passes (Delegate)Invoke_Ep1 to force the Delegate overload
-private static async Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1(HttpContext ctx)
+// MapCallEmitter: RequestDelegate overload + the wrapper's MethodInfo (OpenAPI lists only endpoints that carry one)
+global::Microsoft.AspNetCore.Http.RequestDelegate __rd1 = Invoke_Ep1;
+var __ep1 = app.MapGet(@"/todos/{id:guid}", __rd1)
+    .WithName("TodoApi_GetById")
+    .WithMetadata(__rd1.Method)
+    // EndpointMetadataEmitter: every response type, explicitly
+    ...;
+
+// Wrapper - the RequestDelegate; writes the core's typed result
+private static async Task Invoke_Ep1(HttpContext ctx)
 {
-    return await Invoke_Ep1_Core(ctx);
+    var result = await Invoke_Ep1_Core(ctx);
+    await result.ExecuteAsync(ctx);
 }
 
-// Core - the SAME typed Results<...> as the wrapper (sync core wraps results with Task.FromResult)
+// Core - returns the typed Results<...> (sync core wraps results with Task.FromResult)
 private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core(HttpContext ctx)
 {
     var id = Guid.Parse((string)ctx.Request.RouteValues["id"]!);
@@ -56,7 +64,12 @@ private static Task<Results<Ok<Todo>, NotFound<ProblemDetails>>> Invoke_Ep1_Core
 }
 ```
 
-**Why**: `(Delegate)` cast forces reflection; `Task<Results<...>>` cannot have `[JsonSerializable]`.
+**Why**: the `Delegate` overloads build endpoints with the reflection-based `RequestDelegateFactory`, which fails under
+Native AOT (ASP.NET's Request Delegate Generator does not intercept calls another generator emits); the
+`RequestDelegate` overloads need no reflection and carry no trim/AOT attributes, so `MapErrorOrEndpoints` has no
+`[UnconditionalSuppressMessage]`. Because no factory reads the `Results<...>` union, `EndpointMetadataEmitter` writes
+every response type itself: `typeof(void)` for a body-less response, the union's 400 member, `SseItem<T>` for SSE.
+The root `CLAUDE.md` ("AOT Wrapper Pattern") has the measurements.
 
 ## Generator Pipeline
 
@@ -109,6 +122,8 @@ public static ErrorOr<List<Todo>> Search([AsParameters] SearchFilter filter) => 
 | `Initialize.cs`              | Generator entry, pipeline orchestration               |
 | `ParameterBinding.cs`        | Parameter classification and smart inference          |
 | `Emitter.cs`                 | Code generation (mappings, JSON context, AOT wrapper) |
+| `MapCallEmitter.cs`          | `RequestDelegate` map call, name, MethodInfo metadata |
+| `EndpointMetadataEmitter.cs` | Tags, accepts, produces (response types), middleware  |
 | `Extractor.cs`               | Method/attribute extraction                           |
 | `Analyzer.cs`                | JSON context detection, AOT validation                |
 | `Descriptors.cs`             | All diagnostic definitions (EOE001-EOE036)            |

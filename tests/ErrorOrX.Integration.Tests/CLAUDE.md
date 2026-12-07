@@ -52,6 +52,13 @@ dotnet test --project tests/ErrorOrX.Integration.Tests -v normal
 | POST returns T | `ErrorOr<T>` success -> 200 |
 | Created marker | `ErrorOr<Created>` -> 201   |
 
+### Endpoint metadata (`EndpointMetadataTests.cs`)
+
+Generated endpoints are `RequestDelegate`s so that Native AOT never reaches `RequestDelegateFactory`. These tests pin
+what that design needs: each endpoint runs the generated method itself, carries it as `MethodInfo` metadata so
+ApiExplorer (and the OpenAPI document) lists it, and declares every response with a type (ApiExplorer drops a `null`
+type), including the union's 400 member.
+
 ### Middleware Integration
 
 | Test                     | Verifies                                 |

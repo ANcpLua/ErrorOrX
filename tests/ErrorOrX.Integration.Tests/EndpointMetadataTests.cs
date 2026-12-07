@@ -1,0 +1,92 @@
+using System.Reflection;
+using ErrorOr.Generated;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Routing;
+
+namespace ErrorOrX.Integration.Tests;
+
+/// <summary>
+///     The generated endpoints are mapped as <see cref="RequestDelegate" />s so that Native AOT never reaches
+///     <c>RequestDelegateFactory</c>. These tests pin what that design depends on: the endpoint runs the generated
+///     method itself, it carries that method as metadata so ApiExplorer (and so the OpenAPI document) lists it, and its
+///     explicit response metadata is complete, because no factory adds response types from the <c>Results&lt;...&gt;</c>
+///     union any more.
+/// </summary>
+public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFactory>
+{
+    private readonly IntegrationTestAppFactory _factory;
+
+    public EndpointMetadataTests(IntegrationTestAppFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private IReadOnlyList<RouteEndpoint> GeneratedEndpoints()
+    {
+        _ = _factory.Server; // starts the host
+        return
+        [
+            .. _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+                .OfType<RouteEndpoint>()
+                .Where(static e => e.Metadata.GetMetadata<MethodInfo>()?.DeclaringType == typeof(ErrorOrEndpointMappings))
+        ];
+    }
+
+    [Fact]
+    public void Every_Generated_Endpoint_Runs_The_Generated_RequestDelegate()
+    {
+        var endpoints = GeneratedEndpoints();
+
+        endpoints.Should().HaveCount(8);
+        foreach (var endpoint in endpoints)
+        {
+            // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
+            endpoint.RequestDelegate.Should().NotBeNull();
+            endpoint.RequestDelegate!.Method.Should().BeSameAs(endpoint.Metadata.GetMetadata<MethodInfo>(),
+                endpoint.DisplayName);
+        }
+    }
+
+    [Fact]
+    public void Every_Generated_Endpoint_Is_Listed_By_ApiExplorer()
+    {
+        var endpoints = GeneratedEndpoints();
+        var descriptions = _factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>()
+            .ApiDescriptionGroups.Items.SelectMany(static g => g.Items)
+            .ToList();
+
+        foreach (var endpoint in endpoints)
+        {
+            var method = endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods.Single();
+            var path = endpoint.RoutePattern.RawText!.TrimStart('/');
+            descriptions.Should().ContainSingle(d => d.HttpMethod == method && d.RelativePath == path,
+                $"{method} /{path} must be in the OpenAPI document");
+        }
+    }
+
+    [Fact]
+    public void Every_Response_Metadata_Entry_Has_A_Type()
+    {
+        // ApiExplorer drops an IProducesResponseTypeMetadata whose Type is null, so a body-less response is typed void.
+        foreach (var endpoint in GeneratedEndpoints())
+        foreach (var produces in endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>())
+            produces.Type.Should().NotBeNull($"{endpoint.DisplayName} declares {produces.StatusCode}");
+    }
+
+    [Fact]
+    public void Response_Types_Match_The_Results_Union()
+    {
+        var descriptions = _factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>()
+            .ApiDescriptionGroups.Items.SelectMany(static g => g.Items)
+            .ToList();
+
+        var created = descriptions.Single(static d => d.RelativePath == "parity/created");
+        created.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 201 && r.Type == typeof(void));
+
+        // No validation is possible on this endpoint, so a binding failure is BadRequest<ProblemDetails>.
+        var query = descriptions.Single(static d => d.RelativePath == "parity/query-required");
+        query.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 400 && r.Type == typeof(ProblemDetails));
+    }
+}

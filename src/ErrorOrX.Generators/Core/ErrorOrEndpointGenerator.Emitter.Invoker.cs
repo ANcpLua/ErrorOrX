@@ -5,8 +5,14 @@ namespace ErrorOr.Generators;
 /// <summary>
 ///     Per-endpoint invoker emission. Generates the two-method AOT-safe pattern:
 ///     <list type="number">
-///         <item><c>Invoke_Ep{N}</c> — typed-return wrapper for OpenAPI visibility.</item>
-///         <item><c>Invoke_Ep{N}_Core</c> — body emission with binding, validation, dispatch.</item>
+///         <item>
+///             <c>Invoke_Ep{N}</c> — the <c>RequestDelegate</c> the endpoint is mapped with; it writes the core's
+///             typed result with <c>IResult.ExecuteAsync</c>.
+///         </item>
+///         <item>
+///             <c>Invoke_Ep{N}_Core</c> — binding, validation and dispatch, returning the typed
+///             <c>Results&lt;...&gt;</c> union so the compiler checks every result against the declared responses.
+///         </item>
 ///     </list>
 ///     Also emits the bind-failure helpers (<c>BindFail</c>, <c>BindFail415</c>) and the
 ///     DataAnnotations validation block before the handler call.
@@ -149,12 +155,17 @@ public sealed partial class ErrorOrEndpointGenerator
         EmitUnionTypeErrorHandling(bodyCode, in ep, in ctx);
     }
 
+    /// <summary>
+    ///     Emits the <c>RequestDelegate</c> the endpoint is mapped with: it awaits the typed result of the core method
+    ///     and writes it with <c>IResult.ExecuteAsync</c>, which is what <c>RequestDelegateFactory</c> would do for a
+    ///     <c>Task&lt;Results&lt;...&gt;&gt;</c> handler, without the factory's reflection.
+    /// </summary>
     private static void EmitWrapperMethod(StringBuilder code, in InvokerContext ctx)
     {
-        var returnType = ctx.UnionResult.ReturnTypeFqn;
-        code.AppendLine($"        private static async Task<{returnType}> {ctx.WrapperName}(HttpContext ctx)");
+        code.AppendLine($"        private static async Task {ctx.WrapperName}(HttpContext ctx)");
         code.AppendLine("        {");
-        code.AppendLine($"            return await {ctx.CoreName}(ctx);");
+        code.AppendLine($"            var result = await {ctx.CoreName}(ctx);");
+        code.AppendLine("            await result.ExecuteAsync(ctx);");
         code.AppendLine("        }");
         code.AppendLine();
     }

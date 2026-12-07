@@ -101,16 +101,71 @@ jobs:
 
       # Gate, not smoke test: a green `dotnet publish` is not enough. The regenerated sample lives in
       # $RUNNER_TEMP (outside the repo's TreatWarningsAsErrors), so trim/AOT IL warnings stay warnings and
-      # the publish exits 0 — they would hide a regression where a generated endpoint slips onto the
-      # reflection RequestDelegateFactory path or emits a [RequiresUnreferencedCode] call site. Fail on any
-      # ILxxxx. ErrorOrX-generated code must publish AOT-clean; fix the generator, never suppress.
+      # the publish exits 0. Fail on any ILxxxx: generated code carries no [UnconditionalSuppressMessage], so a
+      # generated call that reaches reflection (such as the Delegate overloads of MapGet, which build the
+      # endpoint with RequestDelegateFactory) warns here. Fix the generator, never suppress.
       - name: Publish AOT (fail on trim/AOT IL warnings)
         working-directory: ${{ runner.temp }}/errororx-aot-sample
         run: |
           set -o pipefail
-          dotnet publish -c Release -r linux-x64 -p:PublishAot=true --self-contained --configfile nuget.config 2>&1 | tee publish.log
+          dotnet publish -c Release -r linux-x64 -p:PublishAot=true --self-contained --configfile nuget.config -o out 2>&1 | tee publish.log
           if grep -nE 'IL[0-9]{4}' publish.log; then
             echo "::error::Native AOT publish surfaced trim/AOT (ILxxxx) warnings (above). Fix the generator — do not suppress."
             exit 1
           fi
           echo "Native AOT publish clean — 0 ILxxxx warnings."
+
+      # A clean publish is not proof that the app runs: ErrorOrX.Generators 6.0.0 published with 0 IL warnings,
+      # and every endpoint then failed at run time (measured 2026-12-07). Start the native binary and require the
+      # status codes the sample documents, and an OpenAPI document that still lists the generated endpoints.
+      - name: Run AOT binary (fail unless requests return the expected codes)
+        working-directory: ${{ runner.temp }}/errororx-aot-sample
+        run: |
+          set -euo pipefail
+          base=http://127.0.0.1:5080
+          ./out/ErrorOrX.Samples.Api --urls "$base" > run.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+          ready=
+          for _ in $(seq 1 100); do
+            kill -0 "$pid" 2>/dev/null || break
+            if curl -s -o /dev/null "$base/openapi/v1.json"; then ready=1; break; fi
+            sleep 0.2
+          done
+          if [[ -z "$ready" ]]; then
+            echo "::error::The Native AOT binary did not start or exited."
+            cat run.log
+            exit 1
+          fi
+
+          failed=0
+          expect() { # expect <name> <status> <curl arguments...>
+            local name=$1 want=$2 got
+            shift 2
+            got=$(curl -s -o "resp-$name.txt" -w '%{http_code}' "$@" || echo 000)
+            if [[ "$got" == "$want" ]]; then
+              echo "ok   $name -> $got"
+            else
+              echo "::error::$name returned $got, expected $want: $(head -c 500 "resp-$name.txt")"
+              failed=1
+            fi
+          }
+
+          expect post 200 -X POST "$base/api/todos" -H 'Content-Type: application/json' -d '{"title":"Walk the cat"}'
+          id=$(jq -r '.id // empty' resp-post.txt 2>/dev/null || true)
+          expect get-known 200 "$base/api/todos/${id:-no-id-from-post}"
+          expect get-unknown 404 "$base/api/todos/00000000-0000-0000-0000-000000000000"
+          expect post-invalid-body 400 -X POST "$base/api/todos" -H 'Content-Type: application/json' -d '{"title":'
+          expect openapi 200 "$base/openapi/v1.json"
+          if ! grep -q '"ErrorOrX_Samples_Api_TodoApi_Create"' resp-openapi.txt; then
+            echo "::error::The OpenAPI document of the AOT binary does not list the generated endpoints."
+            failed=1
+          fi
+
+          if [[ "$failed" != 0 ]]; then
+            echo "--- binary log"
+            cat run.log
+            exit 1
+          fi
+          echo "Native AOT binary answered every request as expected."

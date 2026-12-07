@@ -158,6 +158,9 @@ internal static class WellKnownTypes
 
         public const string Result = "global::Microsoft.AspNetCore.Http.IResult";
 
+        /// <summary>The delegate type every generated endpoint is mapped with (AOT-safe Map* overloads).</summary>
+        public const string RequestDelegate = "global::Microsoft.AspNetCore.Http.RequestDelegate";
+
         public const string Validator = "global::System.ComponentModel.DataAnnotations.Validator";
         public const string ValidationContext = "global::System.ComponentModel.DataAnnotations.ValidationContext";
         public const string ValidationResult = "global::System.ComponentModel.DataAnnotations.ValidationResult";

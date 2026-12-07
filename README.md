@@ -40,7 +40,7 @@ because 5.4.3 generates its OpenAPI transformers even when that package is missi
 
 ## Quick Start
 
-A complete app in two files. Start from an empty web project:
+A complete app in two files that also publishes as Native AOT. Start from an empty web project:
 
 ```bash
 dotnet new web -n TodoDemo
@@ -55,7 +55,8 @@ Replace `Program.cs`:
 var builder = WebApplication.CreateSlimBuilder(args);
 
 builder.Services.AddSingleton<ITodoService, TodoService>(); // one in-memory store for all requests
-builder.Services.AddErrorOrEndpoints();                     // required by MapErrorOrEndpoints()
+builder.Services.AddErrorOrEndpoints()                      // required by MapErrorOrEndpoints()
+    .UseJsonContext<AppJsonContext>();                      // JSON without reflection, for Native AOT
 
 var app = builder.Build();
 app.MapErrorOrEndpoints();
@@ -67,7 +68,9 @@ Add `TodoApi.cs`:
 ```csharp
 // TodoApi.cs
 using System.Collections.Concurrent;
+using System.Text.Json.Serialization;
 using ErrorOr;
+using Microsoft.AspNetCore.Mvc;
 
 public sealed record Todo(Guid Id, string Title);
 
@@ -109,6 +112,14 @@ public sealed class TodoService : ITodoService
         return todo;
     }
 }
+
+// Every type the endpoints read or write as JSON, including the error bodies.
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(Todo))]
+[JsonSerializable(typeof(CreateTodoRequest))]
+[JsonSerializable(typeof(ProblemDetails))]
+[JsonSerializable(typeof(HttpValidationProblemDetails))]
+internal sealed partial class AppJsonContext : JsonSerializerContext;
 ```
 
 Run it, then call it from a second terminal:
@@ -129,6 +140,16 @@ curl -i -X POST http://localhost:5080/api/todos -H "Content-Type: application/js
 ```
 
 The generator inferred every binding: `id` from the route, `request` from the JSON body, `svc` from DI.
+
+Publish the same app as Native AOT and send the same requests to the binary:
+
+```bash
+dotnet publish -c Release -p:PublishAot=true -o out
+./out/TodoDemo --urls http://localhost:5080
+```
+
+`AppJsonContext` is what makes this work: without a `JsonSerializerContext`, that publish stops with EOE026, and a
+type the endpoints use that is missing from it is EOE007. [Native AOT](#native-aot) explains both.
 
 For an OpenAPI document, add `Microsoft.AspNetCore.OpenApi`. The generator then also emits
 `builder.Services.AddErrorOrOpenApi()`, which calls `AddOpenApi()` with transformers built from your XML docs; serve
@@ -269,28 +290,50 @@ Service wiring (`AddAuthorizationBuilder`, `AddRateLimiter`, `AddOutputCache`,
 
 ## Native AOT
 
-Fully compatible with `PublishAot=true`. Define a `JsonSerializerContext` covering your request/response/problem types:
+The generated endpoints publish and run with `PublishAot=true`. Each one is mapped through the `RequestDelegate`
+overload of `MapGet`/`MapPost`/…, which never reaches the reflection-based `RequestDelegateFactory`; its response types
+reach OpenAPI as explicit metadata. **6.0.0 is affected by a run-time failure** (measured 2026-12-07): it publishes
+without a trim or AOT warning, but every endpoint went through `RequestDelegateFactory`, so requests answer 500 (or the
+app fails at startup when middleware such as authorization lists the endpoints) with
+``NotSupportedException: JsonTypeInfo metadata for type 'Task`1[Results`…]' was not provided``. 7.0.0 fixes it;
+[CHANGELOG.md](CHANGELOG.md) has the details.
+
+What Native AOT needs from you is a `JsonSerializerContext` that covers the request, response and error types, as in
+the [Quick Start](#quick-start):
 
 ```csharp
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(Todo))]
 [JsonSerializable(typeof(CreateTodoRequest))]
 [JsonSerializable(typeof(ProblemDetails))]
 [JsonSerializable(typeof(HttpValidationProblemDetails))]
-internal sealed partial class AppJsonSerializerContext : JsonSerializerContext;
+internal sealed partial class AppJsonContext : JsonSerializerContext;
 ```
 
-Wire it via the builder — `WithCamelCase()` / `WithIgnoreNulls()` override at runtime, or set them once on the context
-via `[JsonSourceGenerationOptions]`:
+Register it with the builder. `WithCamelCase()` and `WithIgnoreNulls()` set the same options at run time instead of
+on the context:
 
 ```csharp
 builder.Services.AddErrorOrEndpoints()
-    .UseJsonContext<AppJsonSerializerContext>()
+    .UseJsonContext<AppJsonContext>()
     .WithCamelCase()
     .WithIgnoreNulls();
 ```
 
-Working setup: [`AppJsonSerializerContext.cs`](samples/ErrorOrX.Samples.Api/AppJsonSerializerContext.cs) +
-[`Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs).
+The generator checks the context while you build:
+
+| Diagnostic | Severity | When                                                                                               |
+|------------|----------|----------------------------------------------------------------------------------------------------|
+| EOE026     | Error    | `PublishAot=true`, an endpoint reads a JSON body and the project has no `JsonSerializerContext` at all |
+| EOE007     | Error    | a body or response type of an endpoint is missing from every `[JsonSerializable]` context           |
+| EOE036     | Warning  | the context lacks `ProblemDetails` or `HttpValidationProblemDetails`, which every error response uses |
+| EOE025     | Warning  | the context sets no camelCase naming policy                                                          |
+
+The generator cannot write the context for you: System.Text.Json's source generator does not see what another
+generator emits, so the context has to be in your source. Working setup:
+[`AppJsonSerializerContext.cs`](samples/ErrorOrX.Samples.Api/AppJsonSerializerContext.cs) +
+[`Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs); CI publishes that sample as Native AOT and sends it requests
+on every push ([`aot-publish.yml`](.github/workflows/aot-publish.yml)).
 
 ## Analyzers (36 Diagnostics)
 

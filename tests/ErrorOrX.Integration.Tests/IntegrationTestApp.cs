@@ -33,6 +33,7 @@ public sealed class IntegrationTestApp
                 };
             });
         services.AddAuthorization();
+        services.AddEndpointsApiExplorer();
 
         services.AddErrorOrEndpoints();
     }

@@ -26,6 +26,22 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- **Native AOT: every generated endpoint failed at run time; 6.0.0 is affected.** `MapErrorOrEndpoints` mapped each
+  endpoint with `MapGet(pattern, (Delegate)Invoke_EpN)`. ASP.NET Core's Request Delegate Generator does not intercept a
+  call that another generator emits, so `RequestDelegateFactory` built the endpoints by reflection at run time, and the
+  `[UnconditionalSuppressMessage]` for IL2026 and IL3050 on `MapErrorOrEndpoints` hid the publish warnings that would
+  have said so. With 6.0.0 a Native AOT publish had 0 IL warnings, then every request answered 500 with
+  ``NotSupportedException: JsonTypeInfo metadata for type 'Task`1[Results`…]' was not provided``, or the app failed at
+  startup when middleware such as authorization listed the endpoints (measured 2026-12-07, SDK 11.0.100). Endpoints
+  are now mapped through the `RequestDelegate` overloads, which need no reflection; the generated wrapper writes the
+  typed result with `IResult.ExecuteAsync`, the suppression is gone, and the wrapper's `MethodInfo` is endpoint
+  metadata so the endpoints stay in the OpenAPI document. CI now runs the published sample binary and checks its
+  status codes.
+- OpenAPI response metadata no longer relies on `RequestDelegateFactory` reading the `Results<...>` union: a response
+  without a body (204, or 200/201 from `Result.Success`/`Result.Created`) is declared as `typeof(void)`, which
+  ApiExplorer keeps (it dropped the untyped entry), 400 names the union's 400 member (`ProblemDetails` where no
+  validation is possible, instead of an `anyOf` that also listed `HttpValidationProblemDetails`), and an SSE stream is
+  `SseItem<T>`.
 - `Error.GetHashCode` hashed metadata in insertion order, so two equal errors whose metadata was added in a different
   order hashed differently and `HashSet<Error>` or dictionary lookups missed them (6.0.0: `Equals` true, hashes
   1764327225 and 657074707). Metadata is held in ordinal key order, so ProblemDetails extensions also come out in
@@ -42,6 +58,8 @@ All notable changes to this project are documented in this file.
 - ANcpLua.Fprog.Analyzers 0.16.0 runs on every project (`PrivateAssets="all"`, no package dependency): its union rules
   FP0404, FP0501, FP0502 and FP0503 fail the build on a misused match over `ErrorOr<T>`, and `Error`, `ErrorType` and
   the result markers are marked `[Fprog.FunctionalCore]`.
+- The README Quick Start includes a `JsonSerializerContext` and publishes as Native AOT as printed; its Native AOT
+  section explains EOE026, EOE007, EOE036 and EOE025.
 - Runtime switch statements end with `case null: break;` and throw after the switch: the SDK 11.0.100 compiler emits
   invalid IL for a switch statement that names every case and `null` in a Release build (`InvalidProgramException`;
   async methods too when runtime async is on). That is dotnet/roslyn 85809, expected to be fixed in SDK 11.0.101, after

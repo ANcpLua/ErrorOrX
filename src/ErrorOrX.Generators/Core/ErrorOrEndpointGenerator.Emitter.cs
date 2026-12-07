@@ -97,14 +97,8 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine("        ///    .RequireRateLimiting(\"api\");");
         code.AppendLine("        /// </code>");
         code.AppendLine("        /// </example>");
-        code.AppendLine(
-            "        [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(\"Trimming\", \"IL2026\",");
-        code.AppendLine(
-            "            Justification = \"Delegates are generated at compile time with known signatures.\")]");
-        code.AppendLine(
-            "        [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(\"AOT\", \"IL3050\",");
-        code.AppendLine(
-            "            Justification = \"Delegates are generated at compile time with known signatures.\")]");
+        // No [UnconditionalSuppressMessage] for IL2026/IL3050 here: every endpoint is mapped through a RequestDelegate
+        // overload, which carries neither attribute, so a call that does reach reflection must warn at publish.
         code.AppendLine(
             "        public static IEndpointConventionBuilder MapErrorOrEndpoints(this IEndpointRouteBuilder app)");
         code.AppendLine("        {");
