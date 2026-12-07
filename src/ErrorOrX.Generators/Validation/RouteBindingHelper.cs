@@ -8,7 +8,6 @@ internal static class RouteBindingHelper
     public static DiagnosticFlow<RouteBindingAnalysis> BindRouteParameters(
         IMethodSymbol method,
         ImmutableHashSet<string> routeParameters,
-        ErrorOrContext context,
         HttpVerb httpVerb)
     {
         var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
@@ -16,7 +15,6 @@ internal static class RouteBindingHelper
             method,
             routeParameters,
             diagnostics,
-            context,
             httpVerb);
 
         if (!bindingResult.IsValid)

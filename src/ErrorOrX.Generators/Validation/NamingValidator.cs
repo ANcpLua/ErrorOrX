@@ -41,7 +41,7 @@ internal static class NamingValidator
     ///     - First character is uppercase letter
     ///     - No underscores in the name
     /// </remarks>
-    internal static bool IsPascalCase(string name)
+    private static bool IsPascalCase(string name)
     {
         if (string.IsNullOrEmpty(name)) return false;
 
@@ -64,7 +64,7 @@ internal static class NamingValidator
     ///     - kebab-case would be invalid C# identifier, not handled
     ///     - Mixed cases (get_ById -> GetById)
     /// </remarks>
-    internal static string ToPascalCase(string name)
+    private static string ToPascalCase(string name)
     {
         if (string.IsNullOrEmpty(name)) return name;
 

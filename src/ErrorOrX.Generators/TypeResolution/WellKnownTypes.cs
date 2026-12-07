@@ -49,9 +49,6 @@ internal static class WellKnownTypes
     public const string IValidatableObject = "System.ComponentModel.DataAnnotations.IValidatableObject";
 
     public const string IValidatableInfoResolver = "Microsoft.Extensions.Validation.IValidatableInfoResolver";
-    public const string IValidatableTypeInfo = "Microsoft.Extensions.Validation.IValidatableTypeInfo";
-    public const string IValidatablePropertyInfo = "Microsoft.Extensions.Validation.IValidatablePropertyInfo";
-    public const string IValidatableParameterInfo = "Microsoft.Extensions.Validation.IValidatableParameterInfo";
 
     public const string CancellationToken = "System.Threading.CancellationToken";
     public const string JsonSerializableAttribute = "System.Text.Json.Serialization.JsonSerializableAttribute";
@@ -62,8 +59,6 @@ internal static class WellKnownTypes
     public const string JsonSerializerContext = "System.Text.Json.Serialization.JsonSerializerContext";
     public const string ParameterInfo = "System.Reflection.ParameterInfo";
 
-    public const string TaskT = "System.Threading.Tasks.Task`1";
-    public const string ValueTaskT = "System.Threading.Tasks.ValueTask`1";
     public const string ListT = "System.Collections.Generic.List`1";
     public const string IListT = "System.Collections.Generic.IList`1";
     public const string IEnumerableT = "System.Collections.Generic.IEnumerable`1";
@@ -107,7 +102,6 @@ internal static class WellKnownTypes
     public const string OpenApiDocumentTransformer = "Microsoft.AspNetCore.OpenApi.IOpenApiDocumentTransformer";
 
     public const string RouteGroupAttribute = "ErrorOr.RouteGroupAttribute";
-    public const string EndpointMetadataAttribute = "ErrorOr.EndpointMetadataAttribute";
 
     /// <summary>
     ///     HTTP method constants to replace magic strings throughout the generator.
@@ -164,9 +158,6 @@ internal static class WellKnownTypes
         public const string Validator = "global::System.ComponentModel.DataAnnotations.Validator";
         public const string ValidationContext = "global::System.ComponentModel.DataAnnotations.ValidationContext";
         public const string ValidationResult = "global::System.ComponentModel.DataAnnotations.ValidationResult";
-
-        public const string ValidationAttributeType =
-            "global::System.ComponentModel.DataAnnotations.ValidationAttribute";
 
         public const string ValidatableInfoResolver =
             "global::Microsoft.Extensions.Validation.IValidatableInfoResolver";
@@ -235,10 +226,8 @@ internal static class WellKnownTypes
             public const string ForbidHttpResult = $"{H}.ForbidHttpResult";
             public const string NotFound = $"{H}.NotFound";
             public const string Conflict = $"{H}.Conflict";
-            public const string UnprocessableEntity = $"{H}.UnprocessableEntity";
             public const string InternalServerError = $"{H}.InternalServerError";
             public const string ValidationProblem = $"{H}.ValidationProblem";
-            public const string ProblemHttpResult = $"{H}.ProblemHttpResult";
             public const string StatusCodeHttpResult = $"{H}.StatusCodeHttpResult";
 
             /// <summary>

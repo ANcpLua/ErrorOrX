@@ -43,56 +43,56 @@ internal static partial class BindingCodeEmitter
         throw new ArgumentOutOfRangeException(nameof(param), $"Unknown parameter source: {source}");
     }
 
-    internal static bool EmitServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
+    private static bool EmitServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
         code.AppendLine($"            var {paramName} = ctx.RequestServices.GetRequiredService<{param.TypeFqn}>();");
         return false;
     }
 
-    internal static bool EmitKeyedServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
+    private static bool EmitKeyedServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
         code.AppendLine(
             $"            var {paramName} = ctx.RequestServices.GetRequiredKeyedService<{param.TypeFqn}>({param.KeyName});");
         return false;
     }
 
-    internal static bool EmitHttpContextBinding(StringBuilder code, string paramName)
+    private static bool EmitHttpContextBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = ctx;");
         return false;
     }
 
-    internal static bool EmitCancellationTokenBinding(StringBuilder code, string paramName)
+    private static bool EmitCancellationTokenBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = ctx.RequestAborted;");
         return false;
     }
 
-    internal static bool EmitStreamBinding(StringBuilder code, string paramName)
+    private static bool EmitStreamBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = ctx.Request.Body;");
         return false;
     }
 
-    internal static bool EmitPipeReaderBinding(StringBuilder code, string paramName)
+    private static bool EmitPipeReaderBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = ctx.Request.BodyReader;");
         return false;
     }
 
-    internal static bool EmitFormFilesBinding(StringBuilder code, string paramName)
+    private static bool EmitFormFilesBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = form.Files;");
         return false;
     }
 
-    internal static bool EmitFormCollectionBinding(StringBuilder code, string paramName)
+    private static bool EmitFormCollectionBinding(StringBuilder code, string paramName)
     {
         code.AppendLine($"            var {paramName} = form;");
         return false;
     }
 
-    internal static bool EmitFormFileBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitFormFileBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         code.AppendLine($"            var {paramName} = form.Files.GetFile(\"{param.KeyName ?? param.Name}\");");
@@ -103,7 +103,7 @@ internal static partial class BindingCodeEmitter
         return true;
     }
 
-    internal static bool EmitRouteBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitRouteBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         var routeName = param.KeyName ?? param.Name;

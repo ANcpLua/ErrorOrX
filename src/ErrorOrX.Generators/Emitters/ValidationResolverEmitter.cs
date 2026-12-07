@@ -225,7 +225,7 @@ internal static class ValidationResolverEmitter
             code.AppendLine($"        public static readonly {propId} Instance = new();");
             code.AppendLine();
             code.AppendLine(
-                $"        private {propId}() : base(typeof({type.TypeFqn}), \"{prop.Name}\", \"{prop.DisplayName}\") {{ }}");
+                $"        private {propId}() : base(typeof({type.TypeFqn}), \"{prop.Name}\", \"{prop.Name}\") {{ }}");
             code.AppendLine();
             code.AppendLine(
                 $"        protected override object? GetValue(object containingObject) => (({type.TypeFqn})containingObject).@{prop.Name};");
@@ -315,7 +315,7 @@ internal static class ValidationResolverEmitter
     /// <summary>
     ///     Emits a file-scoped cache that recovers a property's <c>ValidationAttribute</c>s via
     ///     reflection over a <c>[DynamicallyAccessedMembers]</c>-rooted <c>System.Type</c> — the
-    ///     trim-safe pattern used by .NET 10's own <c>Microsoft.Extensions.Validation</c> generator (whose
+    ///     trim-safe pattern used by .NET 11's own <c>Microsoft.Extensions.Validation</c> generator (whose
     ///     <c>ValidationAttributeCache</c> is <c>file</c>-scoped and not a public API, so each generator emits
     ///     its own copy; the <c>file</c> modifier prevents collision when both run in one assembly). The DAM
     ///     annotation flows through the <c>CacheKey</c> record into the reflective lookup so the trimmer

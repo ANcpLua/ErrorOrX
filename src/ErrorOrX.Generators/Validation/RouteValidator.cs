@@ -248,7 +248,7 @@ internal static class RouteValidator
     /// <param name="location">Location for diagnostic reporting.</param>
     /// <param name="requireTypeFqn">If true, only include parameters with non-null TypeFqn.</param>
     /// <returns>Dictionary keyed by route name (case-insensitive).</returns>
-    internal static Dictionary<string, RouteMethodParameterInfo> BuildRouteParameterLookup(
+    private static Dictionary<string, RouteMethodParameterInfo> BuildRouteParameterLookup(
         ImmutableArray<RouteMethodParameterInfo> methodParams,
         ImmutableArray<DiagnosticInfo>.Builder? diagnostics,
         Location location,

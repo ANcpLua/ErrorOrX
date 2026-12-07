@@ -173,7 +173,7 @@ internal static class ApiVersioningValidator
     ///     - "version1" (text prefix)
     ///     - empty or whitespace
     /// </remarks>
-    internal static bool IsValidVersionFormat(string? version)
+    private static bool IsValidVersionFormat(string? version)
     {
         // Null check with explicit pattern to satisfy nullability analysis
         if (version is not { Length: > 0 } v || string.IsNullOrWhiteSpace(v)) return false;

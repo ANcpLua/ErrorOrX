@@ -20,7 +20,7 @@ namespace ErrorOr.Analyzers;
 ///         </item>
 ///         <item>
 ///             <c>Descriptors.JsonSerialization.cs</c> — AOT serialization story (EOE007, EOE025, EOE026, EOE034,
-///             EOE035, EOE036).
+///             EOE036).
 ///         </item>
 ///         <item><c>Descriptors.ApiVersioning.cs</c> — API versioning attributes (EOE027–EOE031).</item>
 ///         <item><c>Descriptors.Union.cs</c> — reads of the <c>ErrorOr&lt;T&gt;</c> union's <c>Value</c> (EOE037).</item>

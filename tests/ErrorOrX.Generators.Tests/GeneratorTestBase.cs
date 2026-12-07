@@ -82,7 +82,7 @@ public abstract class GeneratorTestBase
     ///     Runs the generator without API versioning package references.
     ///     Used to test EOE029 (versioning package not referenced).
     /// </summary>
-    protected static async Task<GeneratorResult> RunWithoutVersioningAsync(string source)
+    private static async Task<GeneratorResult> RunWithoutVersioningAsync(string source)
     {
         using var scope = TestConfiguration.WithAdditionalReferences(s_requiredTypesWithoutVersioning);
         return await Test<ErrorOrEndpointGenerator>.Run(source, TestContext.Current.CancellationToken);
@@ -107,10 +107,10 @@ public abstract class GeneratorTestBase
             GeneratedSources = result.Files
                 .Where(static f => f.HintName != AttributesHintName)
                 .Select(static f => new { f.HintName, Source = f.Content })
-                .OrderBy(static s => s.HintName),
+                .OrderBy(static s => s.HintName, StringComparer.Ordinal),
             Diagnostics = result.Diagnostics
                 .Select(static d => new { d.Id, Severity = d.Severity.ToString(), Message = d.GetMessage() })
-                .OrderBy(static d => d.Id)
+                .OrderBy(static d => d.Id, StringComparer.Ordinal)
         }).UseDirectory("Snapshots");
 
         if (!result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error))
@@ -130,10 +130,10 @@ public abstract class GeneratorTestBase
             GeneratedSources = result.Files
                 .Where(static f => f.HintName != AttributesHintName)
                 .Select(static f => new { f.HintName, Source = f.Content })
-                .OrderBy(static s => s.HintName),
+                .OrderBy(static s => s.HintName, StringComparer.Ordinal),
             Diagnostics = result.Diagnostics
                 .Select(static d => new { d.Id, Severity = d.Severity.ToString(), Message = d.GetMessage() })
-                .OrderBy(static d => d.Id)
+                .OrderBy(static d => d.Id, StringComparer.Ordinal)
         }).UseDirectory("Snapshots");
     }
 }

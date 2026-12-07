@@ -1,5 +1,3 @@
-using ANcpLua.Roslyn.Utilities;
-
 namespace ErrorOrX.Generators.Tests;
 
 /// <summary>
@@ -144,11 +142,6 @@ public class MiddlewareEmissionCorsAndMetadataTests : GeneratorTestBase
         // The wrapper method (Invoke_Ep0) doesn't have [Authorize], so we MUST emit:
         generated.Should().Contain(".RequireAuthorization(\"SuperAdmin\")",
             "wrapper delegates lose original method attributes, so RequireAuthorization MUST be emitted");
-
-        // Also verify the endpoint builder chain includes auth
-        var lines = generated.Split('\n');
-        var endpointLine = lines.FirstOrDefault(static l =>
-            l.ContainsOrdinal("MapGet") && l.ContainsOrdinal("/admin/secrets"));
 
         // The RequireAuthorization should be in the fluent chain
         generated.Should().Match("*MapGet*admin/secrets*RequireAuthorization*SuperAdmin*");

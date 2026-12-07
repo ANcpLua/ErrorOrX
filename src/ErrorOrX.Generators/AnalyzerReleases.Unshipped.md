@@ -6,8 +6,9 @@
 
 ### Removed Rules
 
- Rule ID | Category | Severity | Notes
----------|----------|----------|-------
+ Rule ID | Category          | Severity | Notes
+---------|-------------------|----------|--------------------------------------------------------------------
+ EOE035  | ErrorOr.Endpoints | Warning  | Unused duplicate of EOE025; generator has always reported EOE025
 
 ### Changed Rules
 

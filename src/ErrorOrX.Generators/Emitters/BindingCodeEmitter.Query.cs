@@ -8,7 +8,7 @@ namespace ErrorOr.Generators.Emitters;
 /// </summary>
 internal static partial class BindingCodeEmitter
 {
-    internal static bool EmitQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         if (param.CustomBinding is CustomBindingMethod.BindAsync or CustomBindingMethod.BindAsyncWithParam)
@@ -20,7 +20,7 @@ internal static partial class BindingCodeEmitter
             : EmitScalarQueryBinding(code, in param, paramName, queryKey, bindFailFn);
     }
 
-    internal static bool EmitBindAsyncBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitBindAsyncBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         var baseType = param.TypeFqn.TrimEnd('?');
@@ -32,7 +32,7 @@ internal static partial class BindingCodeEmitter
         return true;
     }
 
-    internal static bool EmitCollectionQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitCollectionQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string queryKey, string itemType, string bindFailFn)
     {
         code.AppendLine($"            var {paramName}Raw = ctx.Request.Query[\"{queryKey}\"];");
@@ -61,7 +61,7 @@ internal static partial class BindingCodeEmitter
         return usesBindFail;
     }
 
-    internal static bool EmitScalarQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitScalarQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string queryKey, string bindFailFn)
     {
         var usesBindFail = false;
@@ -98,7 +98,7 @@ internal static partial class BindingCodeEmitter
         return usesBindFail;
     }
 
-    internal static bool EmitHeaderBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitHeaderBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         var key = param.KeyName ?? param.Name;

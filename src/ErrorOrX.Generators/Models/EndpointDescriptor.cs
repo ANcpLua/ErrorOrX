@@ -3,9 +3,9 @@ using ANcpLua.Roslyn.Utilities.Models;
 namespace ErrorOr.Generators;
 
 /// <summary>
-///     Represents a metadata entry for an endpoint.
+///     Deprecation metadata extracted from <see cref="ObsoleteAttribute" /> on a handler method.
 /// </summary>
-internal readonly record struct MetadataEntry(string Key, string Value);
+internal readonly record struct DeprecationInfo(bool IsDeprecated, string? Message = null);
 
 /// <summary>
 ///     Classifies the success response type for HTTP status code mapping.
@@ -56,29 +56,12 @@ internal readonly record struct EndpointDescriptor(
     MiddlewareInfo Middleware = default,
     VersioningInfo Versioning = default,
     RouteGroupInfo RouteGroup = default,
-    EquatableArray<MetadataEntry> Metadata = default,
+    DeprecationInfo Deprecation = default,
     string? CustomHttpMethod = null,
     LocationInfo HandlerLocation = default)
 {
     /// <summary>Gets the HTTP method string for emission (e.g., "GET", "POST", or custom like "CONNECT").</summary>
     public string HttpMethod => CustomHttpMethod ?? HttpVerb.ToHttpString();
-
-    /// <summary>
-    ///     Returns true if any parameter is bound from body.
-    /// </summary>
-    public bool HasBodyParam
-    {
-        get
-        {
-            foreach (var p in HandlerParameters.AsImmutableArray())
-            {
-                if (p.Source == ParameterSource.Body)
-                    return true;
-            }
-
-            return false;
-        }
-    }
 
     /// <summary>
     ///     Returns true if any parameter is bound from form-related sources.
@@ -148,39 +131,4 @@ internal readonly record struct EndpointDescriptor(
             return false;
         }
     }
-
-    /// <summary>Gets metadata value by key, or null if not found.</summary>
-    public string? GetMetadata(string key)
-    {
-        foreach (var entry in Metadata.AsImmutableArray())
-        {
-            if (entry.Key == key)
-                return entry.Value;
-        }
-
-        return null;
-    }
-
-    /// <summary>Returns true if metadata with the given key exists.</summary>
-    public bool HasMetadata(string key)
-    {
-        foreach (var entry in Metadata.AsImmutableArray())
-        {
-            if (entry.Key == key)
-                return true;
-        }
-
-        return false;
-    }
-}
-
-/// <summary>
-///     Well-known metadata key constants.
-/// </summary>
-internal static class MetadataKeys
-{
-    public const string Deprecated = "erroror:deprecated";
-    public const string DeprecatedMessage = "erroror:deprecated-message";
-    public const string OpenApiExtension = "openapi:x-";
-    public const string CustomTag = "openapi:tag";
 }

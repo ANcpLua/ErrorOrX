@@ -49,15 +49,6 @@ public static partial class Descriptors
         isEnabledByDefault: true,
         helpLinkUri: TrimWarningsUrl);
 
-    /// <summary>EOE035 — alias for EOE025; reports the CamelCase policy gap on a specific user-defined JsonSerializerContext.</summary>
-    public static readonly DiagnosticDescriptor JsonContextMissingCamelCase = new(
-        "EOE035",
-        "JsonSerializerContext missing CamelCase",
-        "JsonSerializerContext '{0}' should use PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase for ASP.NET Core compatibility",
-        Category,
-        DiagnosticSeverity.Warning,
-        isEnabledByDefault: true);
-
     /// <summary>
     ///     EOE036 — JsonSerializerContext is missing ProblemDetails and HttpValidationProblemDetails (needed for error
     ///     responses).

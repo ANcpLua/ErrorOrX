@@ -16,7 +16,6 @@ public sealed partial class ErrorOrEndpointGenerator
         IMethodSymbol method,
         ImmutableHashSet<string> routeParameters,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
-        ErrorOrContext context,
         HttpVerb httpVerb)
     {
         if (method.Parameters.Length is 0) return ParameterBindingResult.Empty;
@@ -37,8 +36,7 @@ public sealed partial class ErrorOrEndpointGenerator
             return ParameterBindingResult.Invalid;
         }
 
-        return BuildEndpointParameters(metas, method.Parameters, routeParameters, method, diagnostics, context,
-            httpVerb);
+        return BuildEndpointParameters(metas, method.Parameters, routeParameters, method, diagnostics, httpVerb);
     }
 
     private static ParameterMeta[] BuildParameterMetas(
@@ -56,7 +54,6 @@ public sealed partial class ErrorOrEndpointGenerator
         ImmutableHashSet<string> routeParameters,
         ISymbol method,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
-        ErrorOrContext context,
         HttpVerb httpVerb)
     {
         var builder = ImmutableArray.CreateBuilder<EndpointParameter>(metas.Length);
@@ -65,7 +62,7 @@ public sealed partial class ErrorOrEndpointGenerator
         for (var i = 0; i < metas.Length; i++)
         {
             var result = ClassifyParameter(in metas[i], parameters[i].Type, routeParameters, method, diagnostics,
-                context, httpVerb);
+                httpVerb);
             if (result.IsError)
             {
                 isValid = false;
@@ -86,14 +83,12 @@ public sealed partial class ErrorOrEndpointGenerator
         ImmutableHashSet<string> routeParameters,
         ISymbol method,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
-        ErrorOrContext context,
         HttpVerb httpVerb)
     {
         // Explicit attribute bindings first
         if (meta.HasAsParameters)
         {
-            return ClassifyAsParameters(in meta, parameterType, routeParameters, method, diagnostics, context,
-                httpVerb);
+            return ClassifyAsParameters(in meta, parameterType, routeParameters, method, diagnostics, httpVerb);
         }
 
         if (meta.HasFromBody)

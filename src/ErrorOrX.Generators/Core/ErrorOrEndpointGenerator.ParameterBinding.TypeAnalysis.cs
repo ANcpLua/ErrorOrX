@@ -224,18 +224,14 @@ public sealed partial class ErrorOrEndpointGenerator
 
     private static string? ExtractKeyFromKeyedServiceAttribute(ISymbol parameter)
     {
-        var matcher = new AttributeNameMatcher(WellKnownTypes.FromKeyedServicesAttribute);
-        var attr = parameter.GetAttributes().FirstOrDefault(a => matcher.IsMatch(a.AttributeClass));
+        var attr = parameter.GetAttributes()
+            .FirstOrDefault(static a =>
+                ErrorOrContext.MatchesType(a.AttributeClass, WellKnownTypes.FromKeyedServicesAttribute));
 
         if (attr is null) return null;
 
         var val = attr.GetConstructorArgument<object>(0);
         return val switch { string s => $"\"{s}\"", null => null, _ => val.ToString() };
-    }
-
-    private static bool HasParameterAttribute(ISymbol parameter, string attributeName)
-    {
-        return ErrorOrContext.HasAttribute(parameter, attributeName);
     }
 
     private static string? TryGetAttributeName(ISymbol parameter, string attributeName)

@@ -150,7 +150,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
                 // Extract method-level attributes first (needed for interface call detection)
                 var producesErrors = ExtractProducesErrorAttributes(m);
-                var isAcceptedResponse = HasAcceptedResponseAttribute(m);
+                var isAcceptedResponse = ErrorOrContext.HasAttribute(m, WellKnownTypes.AcceptedResponseAttribute);
                 var hasExplicitProducesError = !producesErrors.IsDefaultOrEmpty;
 
                 // Extract middleware attributes (BCL: Authorize, RateLimiting, OutputCache, CORS)
@@ -158,7 +158,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
                 // Infer errors once per method (now with interface call detection)
                 var (inferredErrors, customErrors) =
-                    InferErrorTypesFromMethod(ctx, m, errorOrContext, builder, hasExplicitProducesError);
+                    InferErrorTypesFromMethod(ctx, m, builder, hasExplicitProducesError);
 
                 var analysis = new MethodAnalysis(
                     returnInfo,
@@ -223,7 +223,6 @@ public sealed partial class ErrorOrEndpointGenerator
         var bindingFlow = RouteBindingHelper.BindRouteParameters(
             method,
             routeParamNames,
-            errorOrContext,
             verb.Value);
         if (!bindingFlow.IsSuccess) return DiagnosticFlow.Fail<EndpointDescriptor>(bindingFlow.Diagnostics);
 
@@ -263,8 +262,8 @@ public sealed partial class ErrorOrEndpointGenerator
         // Extract route group configuration for eShop-style grouping
         var routeGroup = ExtractRouteGroupInfo(method);
 
-        // Extract custom endpoint metadata
-        var metadata = ExtractMetadata(method);
+        // Extract deprecation metadata from [Obsolete]
+        var deprecation = ExtractDeprecation(method);
 
         var descriptor = new EndpointDescriptor(
             verb.Value,
@@ -287,7 +286,7 @@ public sealed partial class ErrorOrEndpointGenerator
             analysis.Middleware,
             versioning,
             routeGroup,
-            metadata,
+            deprecation,
             customMethod,
             LocationInfo.From(location));
 
@@ -319,9 +318,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
         // Extract pattern - index differs for ErrorOrEndpoint (has httpMethod arg first)
         var patternIndex = isErrorOrEndpoint ? 1 : 0;
-        var pattern = attr.GetConstructorArgument<string>(patternIndex) is { } p
-            ? p
-            : "/";
+        var pattern = attr.GetConstructorArgument<string>(patternIndex) ?? "/";
 
         return (verb, pattern, customMethod);
     }
@@ -336,7 +333,6 @@ public sealed partial class ErrorOrEndpointGenerator
     /// </summary>
     private static class TrackingNames
     {
-        public const string ResultsUnionMaxArity = "ResultsUnionMaxArity";
         public const string ErrorOrContext = "ErrorOrContext";
     }
 }

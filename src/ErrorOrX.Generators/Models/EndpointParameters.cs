@@ -129,8 +129,8 @@ internal readonly struct ParameterMeta(
     public string Name { get; } = name;
     public string TypeFqn { get; } = typeFqn;
     public RoutePrimitiveKind? RouteKind { get; } = routeKind;
-    public ParameterFlags Flags { get; } = flags;
-    public SpecialParameterKind SpecialKind { get; } = specialKind;
+    private ParameterFlags Flags { get; } = flags;
+    private SpecialParameterKind SpecialKind { get; } = specialKind;
     public string? ServiceKey { get; } = serviceKey;
     public string BoundName { get; } = boundName;
     public string? CollectionItemTypeFqn { get; } = collectionItemTypeFqn;
@@ -159,11 +159,6 @@ internal readonly struct ParameterMeta(
     public bool IsFormCollection => SpecialKind == SpecialParameterKind.FormCollection;
     public bool IsStream => SpecialKind == SpecialParameterKind.Stream;
     public bool IsPipeReader => SpecialKind == SpecialParameterKind.PipeReader;
-
-    public bool HasExplicitBinding => (Flags & (
-        ParameterFlags.FromBody | ParameterFlags.FromRoute | ParameterFlags.FromQuery |
-        ParameterFlags.FromHeader | ParameterFlags.FromForm | ParameterFlags.FromServices |
-        ParameterFlags.FromKeyedServices | ParameterFlags.AsParameters)) != ParameterFlags.None;
 }
 
 /// <summary>

@@ -44,7 +44,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
             return;
 
         // Skip format-only constraints
-        if (IsFormatOnlyConstraint(constraint))
+        if (RouteValidator.s_formatOnlyConstraints.Contains(constraint))
             return;
 
         // Validate based on constraint type
@@ -52,15 +52,6 @@ public sealed partial class ErrorOrEndpointAnalyzer
             ValidateCatchAllConstraint(in context, rp, mp, typeFqn, attributeLocation);
         else
             ValidateTypedConstraint(in context, rp, constraint, mp, typeFqn, attributeLocation);
-    }
-
-    /// <summary>
-    ///     Checks if a constraint is format-only and doesn't constrain the CLR type.
-    ///     Delegates to shared RouteValidator to avoid duplication.
-    /// </summary>
-    private static bool IsFormatOnlyConstraint(string constraint)
-    {
-        return RouteValidator.s_formatOnlyConstraints.Contains(constraint);
     }
 
     /// <summary>
@@ -73,7 +64,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
         string typeFqn,
         Location attributeLocation)
     {
-        if (!IsStringType(typeFqn))
+        if (!typeFqn.IsStringType())
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 Descriptors.RouteConstraintTypeMismatch,
@@ -82,7 +73,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
                 "*",
                 "string",
                 mp.Name,
-                NormalizeTypeName(typeFqn)));
+                typeFqn.NormalizeTypeName()));
         }
     }
 
@@ -118,7 +109,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
                 constraint,
                 expectedTypes[0],
                 mp.Name,
-                NormalizeTypeName(typeFqn)));
+                typeFqn.NormalizeTypeName()));
         }
     }
 
@@ -129,7 +120,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
     {
         foreach (var expected in expectedTypes)
         {
-            if (TypeNamesMatch(actualTypeFqn, expected))
+            if (actualTypeFqn.TypeNamesEqual(expected))
                 return true;
         }
 
@@ -169,20 +160,5 @@ public sealed partial class ErrorOrEndpointAnalyzer
         }
 
         return issues;
-    }
-
-    private static bool IsStringType(string typeFqn)
-    {
-        return typeFqn.IsStringType();
-    }
-
-    private static bool TypeNamesMatch(string actualFqn, string expected)
-    {
-        return actualFqn.TypeNamesEqual(expected);
-    }
-
-    private static string NormalizeTypeName(string typeFqn)
-    {
-        return typeFqn.NormalizeTypeName();
     }
 }

@@ -117,17 +117,15 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
         var verb = HttpVerbExtensions.ParseMethodString(httpMethod);
 
         // Extract route parameters with constraints — route binding requires a recognized verb
-        var routeParams = ExtractRouteParametersWithConstraints(pattern);
+        var routeParams = RouteValidator.ExtractRouteParameters(pattern);
         if (!routeParams.IsDefaultOrEmpty && verb is not null)
         {
             var routeParamNames = routeParams
                 .Select(static r => r.Name)
                 .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var errorOrContext = new ErrorOrContext(context.Compilation);
-
             var bindingFlow =
-                RouteBindingHelper.BindRouteParameters(method, routeParamNames, errorOrContext, verb.Value);
+                RouteBindingHelper.BindRouteParameters(method, routeParamNames, verb.Value);
             if (bindingFlow.IsSuccess)
             {
                 var bindingAnalysis = bindingFlow.ValueOrDefault();
@@ -175,7 +173,7 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
         }
 
         // EOE009: [AcceptedResponse] on read-only method
-        if (HasAcceptedResponseAttribute(method) && isBodyless)
+        if (method.HasAttribute(WellKnownTypes.AcceptedResponseAttribute) && isBodyless)
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 Descriptors.AcceptedOnReadOnlyMethod,
@@ -191,7 +189,7 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
     private static bool IsErrorOr(ITypeSymbol type)
     {
         return type is INamedTypeSymbol { Name: "ErrorOr", IsGenericType: true } named &&
-               named.ContainingNamespace?.ToDisplayString() is "ErrorOr" or "ErrorOr.Core.ErrorOr";
+               named.ContainingNamespace?.ToDisplayString() == "ErrorOr";
     }
 
     private static List<(string HttpMethod, string Pattern, Location Location)> GetEndpointAttributes(
@@ -267,14 +265,5 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
             return IsErrorOr(named.TypeArguments[0]);
 
         return false;
-    }
-
-    /// <summary>
-    ///     Extracts route parameters with their constraints from a route pattern.
-    ///     Delegates to RouteValidator which is the single source of truth for route parsing.
-    /// </summary>
-    private static ImmutableArray<RouteParameterInfo> ExtractRouteParametersWithConstraints(string pattern)
-    {
-        return RouteValidator.ExtractRouteParameters(pattern);
     }
 }

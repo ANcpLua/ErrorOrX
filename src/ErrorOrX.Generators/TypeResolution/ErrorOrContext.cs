@@ -24,7 +24,7 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
     }
 
     /// <summary>
-    ///     True if the Microsoft.Extensions.Validation package is referenced (.NET 10 validation infrastructure).
+    ///     True if the Microsoft.Extensions.Validation package is referenced (.NET 11 validation infrastructure).
     /// </summary>
     public bool HasValidationResolverSupport { get; }
 
@@ -205,19 +205,12 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
 
                 if (!seen.Add(property.Name)) continue;
 
-                var propertyAttrs = CollectValidationAttributes(property);
-                var ctorParam = FindMatchingConstructorParam(namedType, property.Name);
-                var paramAttrs = ctorParam is not null
-                    ? CollectValidationAttributes(ctorParam)
-                    : default;
+                var hasValidation = HasValidationAttribute(property) ||
+                                    (FindMatchingConstructorParam(namedType, property.Name) is { } ctorParam &&
+                                     HasValidationAttribute(ctorParam));
+                if (!hasValidation) continue;
 
-                var attrs = MergeValidationAttributes(propertyAttrs, paramAttrs);
-                if (attrs.IsDefaultOrEmpty) continue;
-
-                properties.Add(new ValidatablePropertyDescriptor(
-                    property.Name,
-                    property.Type.GetFullyQualifiedName(),
-                    property.Name));
+                properties.Add(new ValidatablePropertyDescriptor(property.Name));
             }
 
             current = namedType.BaseType;
@@ -307,122 +300,6 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
         }
 
         return null;
-    }
-
-    private static EquatableArray<ValidatableAttributeInfo> MergeValidationAttributes(
-        EquatableArray<ValidatableAttributeInfo> a, EquatableArray<ValidatableAttributeInfo> b)
-    {
-        if (a.IsDefaultOrEmpty) return b;
-        if (b.IsDefaultOrEmpty) return a;
-        return new EquatableArray<ValidatableAttributeInfo>([.. a.AsImmutableArray(), .. b.AsImmutableArray()]);
-    }
-
-    private static EquatableArray<ValidatableAttributeInfo> CollectValidationAttributes(ISymbol symbol)
-    {
-        var attrs = ImmutableArray.CreateBuilder<ValidatableAttributeInfo>();
-        foreach (var attrData in symbol.GetAttributes())
-        {
-            if (attrData.AttributeClass is null) continue;
-
-            if (!IsOrInheritsFrom(attrData.AttributeClass, WellKnownTypes.ValidationAttribute)) continue;
-
-            var ctorArgs = ImmutableArray.CreateBuilder<string>();
-            foreach (var arg in attrData.ConstructorArguments) ctorArgs.Add(TypedConstantToLiteral(arg));
-
-            var namedArgs = ImmutableArray.CreateBuilder<NamedArgLiteral>();
-            foreach (var namedArg in attrData.NamedArguments)
-                namedArgs.Add(new NamedArgLiteral(namedArg.Key, TypedConstantToLiteral(namedArg.Value)));
-
-            attrs.Add(new ValidatableAttributeInfo(
-                attrData.AttributeClass.GetFullyQualifiedName(),
-                new EquatableArray<string>(ctorArgs.ToImmutable()),
-                new EquatableArray<NamedArgLiteral>(namedArgs.ToImmutable())));
-        }
-
-        return attrs.Count > 0
-            ? new EquatableArray<ValidatableAttributeInfo>(attrs.ToImmutable())
-            : default;
-    }
-
-    private static string TypedConstantToLiteral(TypedConstant constant)
-    {
-        if (constant.Kind == TypedConstantKind.Array)
-        {
-            var elements = constant.Values;
-            return $"new[] {{ {string.Join(", ", elements.Select(TypedConstantToLiteral))} }}";
-        }
-
-        if (constant.Value is null) return "null";
-
-        return constant switch
-        {
-            { Kind: TypedConstantKind.Type, Value: ITypeSymbol typeSymbol } =>
-                $"typeof({typeSymbol.GetFullyQualifiedName()})",
-            { Kind: TypedConstantKind.Enum, Type: not null } =>
-                $"({constant.Type.GetFullyQualifiedName()}){constant.Value}",
-            _ => constant.Value switch
-            {
-                string s => $"\"{EscapeStringLiteral(s)}\"",
-                bool b => b ? "true" : "false",
-                char c => $"'{EscapeCharLiteral(c)}'",
-                float f => f.ToString(CultureInfo.InvariantCulture) + "f",
-                double d => d.ToString(CultureInfo.InvariantCulture) + "d",
-                decimal m => m.ToString(CultureInfo.InvariantCulture) + "m",
-                long l => $"{l}L",
-                ulong ul => $"{ul}UL",
-                uint ui => $"{ui}U",
-                _ => Convert.ToString(constant.Value, CultureInfo.InvariantCulture) ?? "null"
-            }
-        };
-    }
-
-    private static string EscapeStringLiteral(string s)
-    {
-        var sb = new StringBuilder(s.Length);
-        foreach (var c in s)
-        {
-            switch (c)
-            {
-                case '\\': sb.Append(@"\\"); break;
-                case '"': sb.Append("\\\""); break;
-                case '\n': sb.Append(@"\n"); break;
-                case '\r': sb.Append(@"\r"); break;
-                case '\t': sb.Append(@"\t"); break;
-                case '\0': sb.Append(@"\0"); break;
-                case '\a': sb.Append(@"\a"); break;
-                case '\b': sb.Append(@"\b"); break;
-                case '\f': sb.Append(@"\f"); break;
-                case '\v': sb.Append(@"\v"); break;
-                default:
-                    if (char.IsControl(c) || c > 127)
-                        sb.Append($"\\u{(int)c:X4}");
-                    else
-                        sb.Append(c);
-
-                    break;
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    private static string EscapeCharLiteral(char c)
-    {
-        return c switch
-        {
-            '\\' => @"\\",
-            '\'' => @"\'",
-            '\n' => @"\n",
-            '\r' => @"\r",
-            '\t' => @"\t",
-            '\0' => @"\0",
-            '\a' => @"\a",
-            '\b' => @"\b",
-            '\f' => @"\f",
-            '\v' => @"\v",
-            _ when char.IsControl(c) || c > 127 => $"\\u{(int)c:X4}",
-            _ => c.ToString()
-        };
     }
 
     private static bool MatchesMetadataName(ITypeSymbol typeSymbol, string metadataName)

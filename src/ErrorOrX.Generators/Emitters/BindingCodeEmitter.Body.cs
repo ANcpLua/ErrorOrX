@@ -8,7 +8,7 @@ namespace ErrorOr.Generators.Emitters;
 /// </summary>
 internal static partial class BindingCodeEmitter
 {
-    internal static bool EmitBodyBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitBodyBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         // Determine effective behavior: explicit > nullability-based default
@@ -23,7 +23,7 @@ internal static partial class BindingCodeEmitter
         };
     }
 
-    internal static bool EmitBodyBindingAllow(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitBodyBindingAllow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         // Allow empty bodies - check ContentLength before reading
@@ -48,7 +48,7 @@ internal static partial class BindingCodeEmitter
         return true;
     }
 
-    internal static bool EmitBodyBindingDisallow(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitBodyBindingDisallow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         // Disallow empty bodies - reject with 400 if empty
@@ -70,7 +70,7 @@ internal static partial class BindingCodeEmitter
         return true;
     }
 
-    internal static bool EmitFormBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitFormBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         if (!param.Children.IsDefaultOrEmpty)
@@ -123,7 +123,7 @@ internal static partial class BindingCodeEmitter
         return usesBindFailScalar;
     }
 
-    internal static bool EmitAsParametersBinding(StringBuilder code, in EndpointParameter param, string paramName,
+    private static bool EmitAsParametersBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
         var usesBindFail = false;

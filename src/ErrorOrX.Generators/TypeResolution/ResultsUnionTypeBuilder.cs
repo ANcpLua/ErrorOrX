@@ -1,6 +1,3 @@
-using System.Reflection.Metadata;
-using Microsoft.CodeAnalysis;
-
 namespace ErrorOr.Generators;
 
 /// <summary>
@@ -11,51 +8,9 @@ namespace ErrorOr.Generators;
 internal static class ResultsUnionTypeBuilder
 {
     /// <summary>
-    ///     Default max arity for Results union types.
-    ///     BCL provides Results`2 through Results`6 (may increase in future versions).
+    ///     Maximum arity of ASP.NET Core's <c>Results&lt;...&gt;</c> union types (<c>Results`2</c> through <c>Results`6</c>).
     /// </summary>
-    private const int DefaultMaxArity = 6;
-
-    internal static int
-        DetectMaxArity(ImmutableArray<int> referenceArities)
-    {
-        var maxArity = DefaultMaxArity;
-
-        if (referenceArities.IsDefaultOrEmpty) return maxArity;
-
-        foreach (var arity in referenceArities)
-        {
-            if (arity > maxArity)
-                maxArity = arity;
-        }
-
-        return maxArity;
-    }
-
-    internal static int GetResultsUnionArity(MetadataReference reference)
-    {
-        if (reference is not PortableExecutableReference peReference) return 0;
-
-        try
-        {
-            if (peReference.GetMetadata() is not AssemblyMetadata assemblyMetadata) return 0;
-
-            var maxArity = 0;
-            foreach (var module in assemblyMetadata.GetModules())
-            {
-                var reader = module.GetMetadataReader();
-                if (!IsHttpResultsAssembly(reader)) continue;
-
-                TryUpdateMaxArity(reader, ref maxArity);
-            }
-
-            return maxArity;
-        }
-        catch (BadImageFormatException)
-        {
-            return 0;
-        }
-    }
+    internal const int MaxArity = 6;
 
     internal static SuccessResponseInfo GetSuccessResponseInfo(
         string successTypeFqn,
@@ -111,7 +66,7 @@ HasBody: true,
 
     /// <summary>
     ///     Computes the optimal return type strategy for an endpoint.
-    ///     Strategy: Union-first when total outcomes ≤ maxArity AND no unknown/dynamic outcomes.
+    ///     Strategy: Union-first when total outcomes ≤ <see cref="MaxArity" /> AND no unknown/dynamic outcomes.
     /// </summary>
     public static UnionTypeResult ComputeReturnType(
         string successTypeFqn,
@@ -120,7 +75,6 @@ HasBody: true,
         EquatableArray<CustomErrorInfo> inferredCustomErrors,
         EquatableArray<ProducesErrorInfo> declaredProducesErrors,
         bool hasBodyBinding,
-        int maxArity = DefaultMaxArity,
         bool isAcceptedResponse = false,
         in MiddlewareInfo middleware = default,
         bool hasParameterValidation = false)
@@ -150,8 +104,8 @@ HasBody: true,
         // 4. Middleware-induced status codes (401/403 for auth, 429 for rate limiting)
         AddMiddlewareOutcomes(in middleware, unionEntries, includedStatuses);
 
-        // 5. Decision: use union only when outcomes ≤ maxArity AND no dynamic/unknown outcomes
-        var canUseUnion = unionEntries.Count >= 2 && unionEntries.Count <= maxArity && !hasCustom;
+        // 5. Decision: use union only when outcomes ≤ MaxArity AND no dynamic/unknown outcomes
+        var canUseUnion = unionEntries.Count >= 2 && unionEntries.Count <= MaxArity && !hasCustom;
 
         if (!canUseUnion)
         {
@@ -245,41 +199,6 @@ CanUseUnion: true,
         unionEntries.Add((500,
             $"{WellKnownTypes.Fqn.HttpResults.InternalServerError}<{WellKnownTypes.Fqn.ProblemDetails}>"));
         includedStatuses.Add(500);
-    }
-
-    private static bool IsHttpResultsAssembly(MetadataReader reader)
-    {
-        var assemblyDef = reader.GetAssemblyDefinition();
-        var name = reader.GetString(assemblyDef.Name);
-        return string.Equals(name, "Microsoft.AspNetCore.Http.Results", StringComparison.Ordinal);
-    }
-
-    private static void TryUpdateMaxArity(MetadataReader reader, ref int maxArity)
-    {
-        foreach (var handle in reader.TypeDefinitions)
-        {
-            var typeDef = reader.GetTypeDefinition(handle);
-            if (!IsResultsUnionType(reader, typeDef)) continue;
-
-            var arity = typeDef.GetGenericParameters().Count;
-            if (arity > maxArity) maxArity = arity;
-        }
-    }
-
-    private static bool IsResultsUnionType(MetadataReader reader, TypeDefinition typeDef)
-    {
-        if (!typeDef.Namespace.IsNil)
-        {
-            var ns = reader.GetString(typeDef.Namespace);
-            if (!string.Equals(ns, "Microsoft.AspNetCore.Http.HttpResults", StringComparison.Ordinal)) return false;
-        }
-        else
-        {
-            return false;
-        }
-
-        var name = reader.GetString(typeDef.Name);
-        return string.Equals(name, "Results", StringComparison.Ordinal);
     }
 
     private static bool AddInferredErrorOutcomes(

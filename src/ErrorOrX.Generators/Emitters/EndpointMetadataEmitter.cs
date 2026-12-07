@@ -13,12 +13,10 @@ internal static class EndpointMetadataEmitter
     /// <param name="code">StringBuilder to append to.</param>
     /// <param name="ep">The endpoint descriptor.</param>
     /// <param name="indent">Indentation string (e.g., "            " for ungrouped, "                " for grouped).</param>
-    /// <param name="maxArity">Maximum arity for union type calculation.</param>
     public static void EmitEndpointMetadata(
         StringBuilder code,
         in EndpointDescriptor ep,
-        string indent,
-        int maxArity)
+        string indent)
     {
         // Get tag name from endpoint identity
         var (tagName, _) = EndpointNameHelper.GetEndpointIdentity(ep.HandlerContainingTypeFqn, ep.HandlerMethodName);
@@ -33,7 +31,7 @@ internal static class EndpointMetadataEmitter
         EmitAcceptsMetadata(code, in ep, indent);
 
         // 4. Produces metadata (OpenAPI response types)
-        EmitProducesMetadata(code, in ep, indent, maxArity);
+        EmitProducesMetadata(code, in ep, indent);
 
         // 5. Middleware fluent calls
         var middleware = ep.Middleware;
@@ -76,7 +74,7 @@ internal static class EndpointMetadataEmitter
     ///     entry whose type is <c>null</c>), an SSE stream is <c>SseItem&lt;T&gt;</c> like
     ///     <c>ServerSentEventsResult&lt;T&gt;</c> declares it, and 400 names the union's 400 member.
     /// </remarks>
-    private static void EmitProducesMetadata(StringBuilder code, in EndpointDescriptor ep, string indent, int maxArity)
+    private static void EmitProducesMetadata(StringBuilder code, in EndpointDescriptor ep, string indent)
     {
         // SSE endpoints have special content type
         if (ep.Sse.IsSse)
@@ -106,7 +104,6 @@ internal static class EndpointMetadataEmitter
             ep.ErrorInference.InferredCustomErrors,
             ep.ErrorInference.DeclaredProducesErrors,
             hasBodyBinding,
-            maxArity,
             ep.IsAcceptedResponse,
             ep.Middleware,
             ep.HasParameterValidation);
@@ -238,9 +235,9 @@ internal static class EndpointMetadataEmitter
     /// </summary>
     private static void EmitDeprecationMetadata(StringBuilder code, in EndpointDescriptor ep, string indent)
     {
-        if (!ep.HasMetadata(MetadataKeys.Deprecated)) return;
+        if (!ep.Deprecation.IsDeprecated) return;
 
-        var message = ep.GetMetadata(MetadataKeys.DeprecatedMessage);
+        var message = ep.Deprecation.Message;
         if (message is not null)
         {
             // Escape any quotes in the message

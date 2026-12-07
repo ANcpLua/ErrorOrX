@@ -8,69 +8,50 @@ namespace ErrorOr.Generators;
 /// </summary>
 public sealed partial class ErrorOrEndpointGenerator
 {
-    private static ParameterMeta CreateParameterMeta(
-        IParameterSymbol parameter)
+    private static ParameterMeta CreateParameterMeta(IParameterSymbol parameter)
     {
-        var type = parameter.Type;
-        var typeFqn = type.GetFullyQualifiedName();
-
-        var flags = BuildFlags(parameter, type, parameter.NullableAnnotation);
-        var specialKind = DetectSpecialKind(type);
-
-        var (isCollection, itemType, itemPrimitiveKind) = AnalyzeCollectionType(type);
-        if (isCollection) flags |= ParameterFlags.Collection;
-
-        // Determine bound name based on explicit attribute or default to parameter name
-        var boundName = DetermineBoundName(parameter, flags);
-
-        var serviceKey = flags.HasFlag(ParameterFlags.FromKeyedServices)
-            ? ExtractKeyFromKeyedServiceAttribute(parameter)
-            : null;
-
-        var validatableProperties = flags.HasFlag(ParameterFlags.RequiresValidation)
-            ? ErrorOrContext.CollectValidatableProperties(type)
-            : default;
-
-        return new ParameterMeta(
-            parameter.Name,
-            typeFqn,
-            TryGetRoutePrimitiveKind(type),
-            flags,
-            specialKind,
-            serviceKey,
-            boundName,
-            itemType?.GetFullyQualifiedName(),
-            itemPrimitiveKind,
-            DetectCustomBinding(type),
-            DetectEmptyBodyBehavior(parameter),
-            validatableProperties);
+        return CreateSymbolMeta(parameter, parameter.Type, parameter.NullableAnnotation,
+            collectValidatableProperties: true);
     }
 
     /// <summary>
     ///     Extracts binding metadata from a public settable/init property of an <c>[AsParameters]</c> type.
-    ///     Mirrors <see cref="CreateParameterMeta" /> but reads from an <see cref="IPropertySymbol" />.
     ///     Per ASP.NET Core's <c>PropertyAsParameterInfo</c>, a property's field initializer is NOT a binding
     ///     default — optionality comes from nullability only (a non-nullable property is required).
     /// </summary>
     private static ParameterMeta CreateParameterMetaFromProperty(IPropertySymbol property)
     {
-        var type = property.Type;
+        return CreateSymbolMeta(property, property.Type, property.NullableAnnotation,
+            collectValidatableProperties: false);
+    }
+
+    private static ParameterMeta CreateSymbolMeta(
+        ISymbol symbol,
+        ITypeSymbol type,
+        NullableAnnotation nullableAnnotation,
+        bool collectValidatableProperties)
+    {
         var typeFqn = type.GetFullyQualifiedName();
 
-        var flags = BuildFlags(property, type, property.NullableAnnotation);
+        var flags = BuildFlags(symbol, type, nullableAnnotation);
         var specialKind = DetectSpecialKind(type);
 
         var (isCollection, itemType, itemPrimitiveKind) = AnalyzeCollectionType(type);
         if (isCollection) flags |= ParameterFlags.Collection;
 
-        var boundName = DetermineBoundName(property, flags);
+        // Determine bound name based on explicit attribute or default to symbol name
+        var boundName = DetermineBoundName(symbol, flags);
 
         var serviceKey = flags.HasFlag(ParameterFlags.FromKeyedServices)
-            ? ExtractKeyFromKeyedServiceAttribute(property)
+            ? ExtractKeyFromKeyedServiceAttribute(symbol)
             : null;
 
+        var validatableProperties = collectValidatableProperties && flags.HasFlag(ParameterFlags.RequiresValidation)
+            ? ErrorOrContext.CollectValidatableProperties(type)
+            : default;
+
         return new ParameterMeta(
-            property.Name,
+            symbol.Name,
             typeFqn,
             TryGetRoutePrimitiveKind(type),
             flags,
@@ -80,36 +61,36 @@ public sealed partial class ErrorOrEndpointGenerator
             itemType?.GetFullyQualifiedName(),
             itemPrimitiveKind,
             DetectCustomBinding(type),
-            DetectEmptyBodyBehavior(property),
-            default);
+            DetectEmptyBodyBehavior(symbol),
+            validatableProperties);
     }
 
     private static ParameterFlags BuildFlags(ISymbol parameter, ITypeSymbol type, NullableAnnotation nullableAnnotation)
     {
         var flags = ParameterFlags.None;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromBodyAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromBodyAttribute))
             flags |= ParameterFlags.FromBody;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromRouteAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromRouteAttribute))
             flags |= ParameterFlags.FromRoute;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromQueryAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromQueryAttribute))
             flags |= ParameterFlags.FromQuery;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromHeaderAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromHeaderAttribute))
             flags |= ParameterFlags.FromHeader;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromFormAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromFormAttribute))
             flags |= ParameterFlags.FromForm;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromServicesAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromServicesAttribute))
             flags |= ParameterFlags.FromServices;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.FromKeyedServicesAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.FromKeyedServicesAttribute))
             flags |= ParameterFlags.FromKeyedServices;
 
-        if (HasParameterAttribute(parameter, WellKnownTypes.AsParametersAttribute))
+        if (ErrorOrContext.HasAttribute(parameter, WellKnownTypes.AsParametersAttribute))
             flags |= ParameterFlags.AsParameters;
 
         var (isNullable, isNonNullableValueType) = GetParameterNullability(type, nullableAnnotation);
@@ -164,36 +145,5 @@ public sealed partial class ErrorOrEndpointGenerator
             return TryGetAttributeName(parameter, WellKnownTypes.FromFormAttribute) ?? parameter.Name;
 
         return parameter.Name;
-    }
-
-    private readonly struct AttributeNameMatcher
-    {
-        private readonly string _fullName;
-        private readonly string _shortName;
-        private readonly string _shortNameWithoutAttr;
-
-        public AttributeNameMatcher(string fullName)
-        {
-            _fullName = fullName;
-            var lastDot = fullName.LastIndexOf('.');
-            _shortName = lastDot >= 0 ? fullName[(lastDot + 1)..] : fullName;
-            _shortNameWithoutAttr =
-                _shortName.EndsWithOrdinal("Attribute") ? _shortName[..^"Attribute".Length] : _shortName;
-        }
-
-        public bool IsMatch(ISymbol? attributeClass)
-        {
-            if (attributeClass is not ITypeSymbol typeSymbol) return false;
-
-            var display = typeSymbol.GetFullyQualifiedName();
-
-            if (display.StartsWithOrdinal("global::")) display = display[8..];
-
-            // Strict match: Must match FQN or ShortName (if FQN not available/provided)
-            // We drop loose EndsWith matching to avoid collisions
-            return display == _fullName ||
-                   display == _shortName ||
-                   display == _shortNameWithoutAttr;
-        }
     }
 }

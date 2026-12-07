@@ -133,8 +133,7 @@ public sealed partial class ErrorOrEndpointGenerator
     /// </summary>
     private static void AnalyzeUnionTypeArity(
         SourceProductionContext spc,
-        ImmutableArray<EndpointDescriptor> endpoints,
-        int maxArity)
+        ImmutableArray<EndpointDescriptor> endpoints)
     {
         foreach (var ep in endpoints)
         {
@@ -162,14 +161,14 @@ public sealed partial class ErrorOrEndpointGenerator
             // Total unique types
             var totalTypes = baseCount + errorTypeCount;
 
-            if (totalTypes > maxArity || !ep.ErrorInference.InferredCustomErrors.IsDefaultOrEmpty)
+            if (totalTypes > ResultsUnionTypeBuilder.MaxArity || !ep.ErrorInference.InferredCustomErrors.IsDefaultOrEmpty)
             {
                 spc.ReportDiagnostic(Diagnostic.Create(
                     Descriptors.TooManyResultTypes,
                     ep.HandlerLocation.ToLocationOrNone(),
                     $"{ep.HandlerContainingTypeFqn}.{ep.HandlerMethodName}",
                     totalTypes,
-                    maxArity));
+                    ResultsUnionTypeBuilder.MaxArity));
             }
         }
     }

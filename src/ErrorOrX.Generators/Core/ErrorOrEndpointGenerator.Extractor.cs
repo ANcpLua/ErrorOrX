@@ -192,12 +192,4 @@ InaccessibleTypeName: null, InaccessibleTypeAccessibility: null, IsTypeParameter
             ? new EquatableArray<ProducesErrorInfo>([.. results])
             : default;
     }
-
-    /// <summary>
-    ///     Checks if the method has the [AcceptedResponse] attribute for 202 Accepted responses.
-    /// </summary>
-    private static bool HasAcceptedResponseAttribute(ISymbol method)
-    {
-        return ErrorOrContext.HasAttribute(method, WellKnownTypes.AcceptedResponseAttribute);
-    }
 }

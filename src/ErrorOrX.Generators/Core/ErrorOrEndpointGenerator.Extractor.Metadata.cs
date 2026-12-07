@@ -403,38 +403,19 @@ public sealed partial class ErrorOrEndpointGenerator
     }
 
     /// <summary>
-    ///     Extracts metadata from [EndpointMetadata] attributes and [Obsolete] attribute.
+    ///     Extracts deprecation metadata from <see cref="ObsoleteAttribute" /> on the handler method.
     /// </summary>
-    private static EquatableArray<MetadataEntry> ExtractMetadata(ISymbol method)
+    private static DeprecationInfo ExtractDeprecation(ISymbol method)
     {
-        var metadata = ImmutableArray.CreateBuilder<MetadataEntry>();
-
         foreach (var attr in method.GetAttributes())
         {
-            if (attr.AttributeClass is not { } attrClass) continue;
+            if (attr.AttributeClass?.Name != "ObsoleteAttribute") continue;
 
-            switch (attrClass.Name)
-            {
-                // [Obsolete] → deprecated metadata
-                case "ObsoleteAttribute":
-                {
-                    metadata.Add(new MetadataEntry(MetadataKeys.Deprecated, "true"));
-                    if (attr.ConstructorArguments is [{ Value: string msg }, ..])
-                        metadata.Add(new MetadataEntry(MetadataKeys.DeprecatedMessage, msg));
-
-                    continue;
-                }
-                // [EndpointMetadata(key, value)]
-                case "EndpointMetadataAttribute" when
-                    attr.ConstructorArguments is [{ Value: string key }, { Value: string value }]:
-                    metadata.Add(new MetadataEntry(key, value));
-                    break;
-            }
+            var message = attr.ConstructorArguments is [{ Value: string msg }, ..] ? msg : null;
+            return new DeprecationInfo(IsDeprecated: true, message);
         }
 
-        return metadata.Count > 0
-            ? new EquatableArray<MetadataEntry>(metadata.ToImmutable())
-            : default;
+        return default;
     }
 
     // Helper records for middleware extraction

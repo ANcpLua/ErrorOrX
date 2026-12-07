@@ -219,7 +219,6 @@ CollectionItemTypeFqn: null,
         ImmutableHashSet<string> routeParameters,
         ISymbol method,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
-        ErrorOrContext context,
         HttpVerb httpVerb)
     {
         // EOE017: [AsParameters] cannot be nullable
@@ -288,7 +287,7 @@ CollectionItemTypeFqn: null,
             }
 
             var result = ClassifyParameter(in childMeta, paramSymbol.Type, routeParameters, method, diagnostics,
-                context, httpVerb);
+                httpVerb);
 
             if (result.IsError) return ParameterClassificationResult.Error;
 
@@ -322,7 +321,7 @@ CollectionItemTypeFqn: null,
 
             var propMeta = CreateParameterMetaFromProperty(property);
             var propResult = ClassifyParameter(in propMeta, property.Type, routeParameters, method, diagnostics,
-                context, httpVerb);
+                httpVerb);
 
             if (propResult.IsError) return ParameterClassificationResult.Error;
 

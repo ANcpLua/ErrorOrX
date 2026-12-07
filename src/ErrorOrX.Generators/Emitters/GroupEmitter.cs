@@ -81,8 +81,7 @@ internal static class GroupEmitter
     public static void EmitGroupedMapCall(
         StringBuilder code,
         in IndexedEndpoint indexed,
-        string groupVarName,
-        int maxArity)
+        string groupVarName)
     {
         var ep = indexed.Endpoint;
         var globalIndex = indexed.OriginalIndex;
@@ -107,7 +106,7 @@ internal static class GroupEmitter
         // Version-neutral within a versioned group
         if (ep.Versioning.IsVersionNeutral) code.AppendLine("                .IsApiVersionNeutral()");
 
-        EndpointMetadataEmitter.EmitEndpointMetadata(code, in ep, "                ", maxArity);
+        EndpointMetadataEmitter.EmitEndpointMetadata(code, in ep, "                ");
 
         MapCallEmitter.EmitMapCallEnd(code, globalIndex, "            ");
     }

@@ -110,7 +110,7 @@ public class ErrorOrValueAccessAnalyzerTests
     {
         var diagnostics = await AnalyzeAsync(Reads);
 
-        diagnostics[0].GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().Be(
+        diagnostics[0].GetMessage(CultureInfo.InvariantCulture).Should().Be(
             "'ErrorOr<int>.Value' is the case the union holds (Success<T> or Failure) as object, not the success value. " +
             "Use SuccessValue for the value, or switch over Success<T> and Failure.");
     }

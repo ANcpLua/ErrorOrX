@@ -17,7 +17,6 @@ public sealed partial class ErrorOrEndpointGenerator
         InferErrorTypesFromMethod(
             GeneratorAttributeSyntaxContext ctx,
             ISymbol method,
-            ErrorOrContext context,
             ImmutableArray<DiagnosticInfo>.Builder diagnostics,
             bool hasExplicitProducesError)
     {
@@ -31,7 +30,7 @@ public sealed partial class ErrorOrEndpointGenerator
         if (GetMethodBody(method) is not { } body) return (default, default);
 
         var methodName = method.Name;
-        var (errorTypeNames, customErrors) = CollectErrorTypes(ctx.SemanticModel, body, context, diagnostics,
+        var (errorTypeNames, customErrors) = CollectErrorTypes(ctx.SemanticModel, body, diagnostics,
             methodName,
             hasExplicitProducesError);
         return (ToSortedErrorArray(errorTypeNames), new EquatableArray<CustomErrorInfo>([.. customErrors]));
@@ -54,7 +53,6 @@ public sealed partial class ErrorOrEndpointGenerator
     private static (HashSet<string> ErrorTypeNames, List<CustomErrorInfo> CustomErrors) CollectErrorTypes(
         SemanticModel semanticModel,
         SyntaxNode body,
-        ErrorOrContext context,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
         string endpointMethodName,
         bool hasExplicitProducesError)
@@ -64,7 +62,7 @@ public sealed partial class ErrorOrEndpointGenerator
         var visitedSymbols = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var seenCustomCodes = new HashSet<string>(StringComparer.Ordinal);
         CollectErrorTypesRecursive(semanticModel, body, set, customErrors, visitedSymbols, seenCustomCodes,
-            context, diagnostics, endpointMethodName, hasExplicitProducesError);
+            diagnostics, endpointMethodName, hasExplicitProducesError);
         return (set, customErrors);
     }
 
@@ -75,14 +73,13 @@ public sealed partial class ErrorOrEndpointGenerator
         ICollection<CustomErrorInfo> customErrors,
         ISet<ISymbol> visitedSymbols,
         ISet<string> seenCustomCodes,
-        ErrorOrContext context,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
         string endpointMethodName,
         bool hasExplicitProducesError)
     {
         foreach (var child in node.DescendantNodes())
         {
-            ProcessNode(semanticModel, child, errorTypeNames, customErrors, visitedSymbols, seenCustomCodes, context,
+            ProcessNode(semanticModel, child, errorTypeNames, customErrors, visitedSymbols, seenCustomCodes,
                 diagnostics, endpointMethodName, hasExplicitProducesError);
         }
     }
@@ -94,7 +91,6 @@ public sealed partial class ErrorOrEndpointGenerator
         ICollection<CustomErrorInfo> customErrors,
         ISet<ISymbol> visitedSymbols,
         ISet<string> seenCustomCodes,
-        ErrorOrContext context,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
         string endpointMethodName,
         bool hasExplicitProducesError)
@@ -132,7 +128,7 @@ public sealed partial class ErrorOrEndpointGenerator
             if (bodyToScan is not null)
             {
                 CollectErrorTypesRecursive(semanticModel, bodyToScan, errorTypeNames, customErrors,
-                    visitedSymbols, seenCustomCodes, context, diagnostics, endpointMethodName,
+                    visitedSymbols, seenCustomCodes, diagnostics, endpointMethodName,
                     hasExplicitProducesError);
             }
         }

@@ -41,7 +41,7 @@ internal static partial class BindingCodeEmitter
         return paramName;
     }
 
-    internal static string GetTryParseExpression(string typeFqn, string rawName, string outputName,
+    private static string GetTryParseExpression(string typeFqn, string rawName, string outputName,
         CustomBindingMethod customBinding = CustomBindingMethod.None)
     {
         if (customBinding is CustomBindingMethod.TryParse)

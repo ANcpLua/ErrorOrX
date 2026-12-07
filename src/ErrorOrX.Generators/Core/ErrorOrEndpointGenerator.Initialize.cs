@@ -34,22 +34,16 @@ public sealed partial class ErrorOrEndpointGenerator : IIncrementalGenerator
             .IsToggleEnabled("ErrorOrGenerateJsonContext", defaultValue: true);
         var publishAotOption = context.AnalyzerConfigOptionsProvider
             .IsToggleEnabled("PublishAot", defaultValue: false);
-        var referenceArities = context.MetadataReferencesProvider
-            .Select(static (reference, _) => ResultsUnionTypeBuilder.GetResultsUnionArity(reference))
-            .CollectAsEquatableArray();
-        var maxResultsUnionArity = referenceArities
-            .Select(static (arities, _) => ResultsUnionTypeBuilder.DetectMaxArity(arities.AsImmutableArray()))
-            .WithTrackingName(TrackingNames.ResultsUnionMaxArity);
 
         var hasValidationResolverSupport = errorOrContextProvider
             .Select(static (ctx, _) => ctx.HasValidationResolverSupport);
 
         var emitInput = endpoints.Combine(jsonContexts).Combine(generateJsonContextOption).Combine(publishAotOption)
-            .Combine(maxResultsUnionArity).Combine(hasValidationResolverSupport)
+            .Combine(hasValidationResolverSupport)
             .Select(static (data, _) =>
             {
-                var (((((ep, jc), gjc), pa), mra), hvrs) = data;
-                return new EmitContext(ep, jc, gjc, pa, mra, hvrs);
+                var ((((ep, jc), gjc), pa), hvrs) = data;
+                return new EmitContext(ep, jc, gjc, pa, hvrs);
             });
 
         context.RegisterSourceOutput(emitInput, static (spc, ctx) => EmitMappingsAndRunAnalysis(spc, in ctx));
@@ -67,10 +61,10 @@ public sealed partial class ErrorOrEndpointGenerator : IIncrementalGenerator
 
         if (!endpointArray.IsDefaultOrEmpty)
         {
-            EmitEndpoints(spc, endpointArray, jsonContextArray, ctx.MaxResultsUnionArity, ctx.GenerateJsonContext,
+            EmitEndpoints(spc, endpointArray, jsonContextArray, ctx.GenerateJsonContext,
                 ctx.HasValidationResolverSupport);
             AnalyzeJsonContextCoverage(spc, endpointArray, jsonContextArray, ctx.PublishAot);
-            AnalyzeUnionTypeArity(spc, endpointArray, ctx.MaxResultsUnionArity);
+            AnalyzeUnionTypeArity(spc, endpointArray);
         }
     }
 
@@ -95,7 +89,6 @@ public sealed partial class ErrorOrEndpointGenerator : IIncrementalGenerator
         EquatableArray<JsonContextInfo> JsonContexts,
         bool GenerateJsonContext,
         bool PublishAot,
-        int MaxResultsUnionArity,
         bool HasValidationResolverSupport);
 
     /// <summary>

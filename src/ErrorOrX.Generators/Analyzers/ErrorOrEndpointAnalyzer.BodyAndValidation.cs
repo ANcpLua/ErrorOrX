@@ -51,11 +51,6 @@ public sealed partial class ErrorOrEndpointAnalyzer
         return (bodyCount > 0 ? 1 : 0) + (hasFromForm ? 1 : 0) + (hasStream ? 1 : 0);
     }
 
-    private static bool HasAcceptedResponseAttribute(ISymbol method)
-    {
-        return method.HasAttribute(WellKnownTypes.AcceptedResponseAttribute);
-    }
-
     /// <summary>
     ///     Reports EOE034 for any parameter that would trigger BCL reflection-based validation —
     ///     either directly attributed with a ValidationAttribute, or whose type carries validation
@@ -67,7 +62,7 @@ public sealed partial class ErrorOrEndpointAnalyzer
     ///     The shared predicate routes through <see cref="ErrorOrContext.IsOrInheritsFrom" />
     ///     (symbol-side FQN walk) rather than <c>Compilation.GetTypeByMetadataName</c> (Pattern A),
     ///     which returns null on multi-assembly type-forwarding — dotnet/roslyn#52037 and
-    ///     Compilation.cs:1221 ("Type forwarders are ignored"). The .NET 10 ref-pack ships
+    ///     Compilation.cs:1221 ("Type forwarders are ignored"). The .NET 11 ref-pack ships
     ///     <c>System.ComponentModel.DataAnnotations.dll</c> as a forwarder facade alongside the
     ///     runtime impl, so Pattern A silently returns null on consumer compilations.
     /// </remarks>

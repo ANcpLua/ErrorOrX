@@ -19,10 +19,10 @@ namespace ErrorOr.Generators;
 /// </summary>
 public sealed partial class ErrorOrEndpointGenerator
 {
-    private static void EmitInvoker(StringBuilder code, in EndpointDescriptor ep, int index, int maxArity,
+    private static void EmitInvoker(StringBuilder code, in EndpointDescriptor ep, int index,
         bool aotValidation)
     {
-        var ctx = ComputeInvokerContext(in ep, index, maxArity, aotValidation);
+        var ctx = ComputeInvokerContext(in ep, index, aotValidation);
         var (bodyCode, usesBindFail) = EmitBodyCode(in ep, in ctx, aotValidation);
 
         EmitWrapperMethod(code, in ctx);
@@ -50,7 +50,6 @@ public sealed partial class ErrorOrEndpointGenerator
     private static InvokerContext ComputeInvokerContext(
         in EndpointDescriptor ep,
         int index,
-        int maxArity,
         bool aotValidation)
     {
         var successInfo = ResultsUnionTypeBuilder.GetSuccessResponseInfo(
@@ -62,7 +61,7 @@ public sealed partial class ErrorOrEndpointGenerator
         var unionResult = ResultsUnionTypeBuilder.ComputeReturnType(
             ep.SuccessTypeFqn, ep.SuccessKind,
             ep.ErrorInference.InferredErrorTypeNames, ep.ErrorInference.InferredCustomErrors,
-            ep.ErrorInference.DeclaredProducesErrors, hasBodyBinding, maxArity,
+            ep.ErrorInference.DeclaredProducesErrors, hasBodyBinding,
             ep.IsAcceptedResponse, ep.Middleware, ep.HasParameterValidation);
 
         var needsAwait = ep.IsAsync || hasBodyBinding || ep.HasBindAsyncParam || UsesAotValidation(in ep, aotValidation);
