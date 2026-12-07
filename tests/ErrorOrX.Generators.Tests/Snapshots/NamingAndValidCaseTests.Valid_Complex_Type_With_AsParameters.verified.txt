@@ -96,13 +96,7 @@ namespace ErrorOr.Generated
             return new ErrorOrEndpointsBuilder(services);
         }
 
-        private static async Task Invoke_Ep0(HttpContext ctx)
-        {
-            var result = await Invoke_Ep0_Core(ctx);
-            await result.ExecuteAsync(ctx);
-        }
-
-        private static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Invoke_Ep0_Core(HttpContext ctx)
+        private static Task Invoke_Ep0(HttpContext ctx)
         {
             static global::Microsoft.AspNetCore.Mvc.ProblemDetails CreateBindProblem(string param, string reason) => new()
             {
@@ -112,13 +106,13 @@ namespace ErrorOr.Generated
                 Type = "https://httpstatuses.io/400",
             };
 
-            static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> BindFail(string param, string reason)
-                => Task.FromResult<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>>(global::Microsoft.AspNetCore.Http.TypedResults.BadRequest(CreateBindProblem(param, reason)));
+            static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> BindFail(string param, string reason)
+                => global::Microsoft.AspNetCore.Http.TypedResults.BadRequest(CreateBindProblem(param, reason));
 
             string? p0_p0;
             if (!TryGetQueryValue(ctx, "Query", out var p0_p0Raw))
             {
-                return BindFail("Query", "is required");
+                return BindFail("Query", "is required").ExecuteAsync(ctx);
             }
             else
             {
@@ -127,25 +121,26 @@ namespace ErrorOr.Generated
             int? p0_p1;
             if (!TryGetQueryValue(ctx, "Page", out var p0_p1Raw))
             {
-                return BindFail("Page", "is required");
+                return BindFail("Page", "is required").ExecuteAsync(ctx);
             }
             else
             {
-                if (!int.TryParse(p0_p1Raw, out var p0_p1Temp)) return BindFail("Page", "has invalid format");
+                if (!int.TryParse(p0_p1Raw, out var p0_p1Temp)) return BindFail("Page", "has invalid format").ExecuteAsync(ctx);
                 p0_p1 = p0_p1Temp;
             }
             var p0 = new global::DiagnosticTest.SearchFilter() { Query = p0_p0!, Page = p0_p1.Value };
             var result = global::DiagnosticTest.TodoApi.Search(p0);
-            return result switch
+            global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> httpResult = result switch
             {
                 global::ErrorOr.Failure failure => Fail(failure),
-                global::ErrorOr.Success<string> success => Task.FromResult<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>>(global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value)),
+                global::ErrorOr.Success<string> success => global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value),
                 null => throw new global::System.InvalidOperationException(
                     "ErrorOrX: handler 'global::DiagnosticTest.TodoApi.Search' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
                     "Return a value, an Error, or a Success<T> or Failure case instead.")
             };
+            return httpResult.ExecuteAsync(ctx);
 
-            static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Fail(global::ErrorOr.Failure failure)
+            static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> Fail(global::ErrorOr.Failure failure)
             {
                 var first = failure.Errors[0];
                 var problem = new global::Microsoft.AspNetCore.Mvc.ProblemDetails
@@ -182,7 +177,6 @@ namespace ErrorOr.Generated
 
         private static global::Microsoft.AspNetCore.Http.IResult ToProblem(global::System.Collections.Generic.IReadOnlyList<global::ErrorOr.Error> errors)
         {
-            if (errors.Count is 0) return global::Microsoft.AspNetCore.Http.TypedResults.Problem();
             var hasValidation = false;
             for (var i = 0; i < errors.Count; i++) if (errors[i].Type == global::ErrorOr.ErrorType.Validation) { hasValidation = true; break; }
             if (hasValidation)

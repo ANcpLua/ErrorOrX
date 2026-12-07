@@ -34,7 +34,7 @@ internal static partial class BindingCodeEmitter
         code.AppendLine("            }");
         code.AppendLine("            else");
         code.AppendLine("            {");
-        code.AppendLine("                if (!ctx.Request.HasJsonContentType()) return BindFail415();");
+        code.AppendLine("                if (!ctx.Request.HasJsonContentType()) { await BindFail415().ExecuteAsync(ctx); return; }");
         code.AppendLine("                try");
         code.AppendLine("                {");
         code.AppendLine(
@@ -42,7 +42,8 @@ internal static partial class BindingCodeEmitter
         code.AppendLine("                }");
         code.AppendLine($"                catch ({WellKnownTypes.Fqn.JsonException})");
         code.AppendLine("                {");
-        code.AppendLine($"                    return {bindFailFn}(\"{param.Name}\", \"has invalid JSON format\");");
+        code.AppendLine($"                    await {bindFailFn}(\"{param.Name}\", \"has invalid JSON format\").ExecuteAsync(ctx);");
+        code.AppendLine("                    return;");
         code.AppendLine("                }");
         code.AppendLine("            }");
         return true;
@@ -52,9 +53,8 @@ internal static partial class BindingCodeEmitter
         string bindFailFn)
     {
         // Disallow empty bodies - reject with 400 if empty
-        code.AppendLine("            if (ctx.Request.ContentLength is null or 0)");
-        code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"is required\");");
-        code.AppendLine("            if (!ctx.Request.HasJsonContentType()) return BindFail415();");
+        code.AppendLine($"            if (ctx.Request.ContentLength is null or 0) {{ await {bindFailFn}(\"{param.Name}\", \"is required\").ExecuteAsync(ctx); return; }}");
+        code.AppendLine("            if (!ctx.Request.HasJsonContentType()) { await BindFail415().ExecuteAsync(ctx); return; }");
         code.AppendLine($"            {param.TypeFqn}? {paramName};");
         code.AppendLine("            try");
         code.AppendLine("            {");
@@ -63,15 +63,16 @@ internal static partial class BindingCodeEmitter
         code.AppendLine("            }");
         code.AppendLine($"            catch ({WellKnownTypes.Fqn.JsonException})");
         code.AppendLine("            {");
-        code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"has invalid JSON format\");");
+        code.AppendLine($"                await {bindFailFn}(\"{param.Name}\", \"has invalid JSON format\").ExecuteAsync(ctx);");
+        code.AppendLine("                return;");
         code.AppendLine("            }");
         code.AppendLine(
-            $"            if ({paramName} is null) return {bindFailFn}(\"{param.Name}\", \"is required\");");
+            $"            if ({paramName} is null) {{ await {bindFailFn}(\"{param.Name}\", \"is required\").ExecuteAsync(ctx); return; }}");
         return true;
     }
 
     private static bool EmitFormBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         if (!param.Children.IsDefaultOrEmpty)
         {
@@ -79,7 +80,7 @@ internal static partial class BindingCodeEmitter
             for (var i = 0; i < param.Children.Length; i++)
             {
                 var child = param.Children[i];
-                usesBindFail |= EmitParameterBinding(code, in child, $"{paramName}_f{i}", bindFailFn);
+                usesBindFail |= EmitParameterBinding(code, in child, $"{paramName}_f{i}", bindFailFn, isAsync);
             }
 
             var args = string.Join(", ", param.Children.AsImmutableArray().Select((_, i) => $"{paramName}_f{i}"));
@@ -101,7 +102,7 @@ internal static partial class BindingCodeEmitter
         else
         {
             usesBindFailScalar = true;
-            code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"is required\");");
+            AppendBlockBindFail(code, "                ", bindFailFn, param.Name, "is required", isAsync);
         }
 
         code.AppendLine("            }");
@@ -115,7 +116,7 @@ internal static partial class BindingCodeEmitter
         {
             usesBindFailScalar = true;
             code.AppendLine(
-                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) return {bindFailFn}(\"{param.Name}\", \"has invalid format\");");
+                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
             code.AppendLine($"                {paramName} = {paramName}Temp;");
         }
 
@@ -124,7 +125,7 @@ internal static partial class BindingCodeEmitter
     }
 
     private static bool EmitAsParametersBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         var usesBindFail = false;
         var childVars = new List<string>();
@@ -132,7 +133,7 @@ internal static partial class BindingCodeEmitter
         {
             var child = param.Children[i];
             var childVarName = $"{paramName}_c{i}";
-            usesBindFail |= EmitParameterBinding(code, in child, childVarName, bindFailFn);
+            usesBindFail |= EmitParameterBinding(code, in child, childVarName, bindFailFn, isAsync);
             childVars.Add(BuildArgumentExpression(in child, childVarName));
         }
 
@@ -144,7 +145,7 @@ internal static partial class BindingCodeEmitter
             {
                 var prop = param.InitProperties[i];
                 var propVarName = $"{paramName}_p{i}";
-                usesBindFail |= EmitParameterBinding(code, in prop, propVarName, bindFailFn);
+                usesBindFail |= EmitParameterBinding(code, in prop, propVarName, bindFailFn, isAsync);
                 initAssignments.Add($"{prop.Name} = {BuildArgumentExpression(in prop, propVarName)}");
             }
         }

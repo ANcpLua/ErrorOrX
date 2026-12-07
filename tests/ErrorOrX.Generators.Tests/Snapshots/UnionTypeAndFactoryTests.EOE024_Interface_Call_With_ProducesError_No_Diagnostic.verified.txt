@@ -96,13 +96,7 @@ namespace ErrorOr.Generated
             return new ErrorOrEndpointsBuilder(services);
         }
 
-        private static async Task Invoke_Ep0(HttpContext ctx)
-        {
-            var result = await Invoke_Ep0_Core(ctx);
-            await result.ExecuteAsync(ctx);
-        }
-
-        private static Task<global::Microsoft.AspNetCore.Http.IResult> Invoke_Ep0_Core(HttpContext ctx)
+        private static Task Invoke_Ep0(HttpContext ctx)
         {
             static global::Microsoft.AspNetCore.Mvc.ProblemDetails CreateBindProblem(string param, string reason) => new()
             {
@@ -112,20 +106,21 @@ namespace ErrorOr.Generated
                 Type = "https://httpstatuses.io/400",
             };
 
-            static Task<global::Microsoft.AspNetCore.Http.IResult> BindFail(string param, string reason)
-                => Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(global::Microsoft.AspNetCore.Http.TypedResults.BadRequest(CreateBindProblem(param, reason)));
+            static global::Microsoft.AspNetCore.Http.IResult BindFail(string param, string reason)
+                => global::Microsoft.AspNetCore.Http.TypedResults.BadRequest(CreateBindProblem(param, reason));
 
-            if (!TryGetRouteValue(ctx, "id", out var p0Raw) || !int.TryParse(p0Raw, out var p0)) return BindFail("id", "has invalid format");
+            if (!TryGetRouteValue(ctx, "id", out var p0Raw) || !int.TryParse(p0Raw, out var p0)) return BindFail("id", "has invalid format").ExecuteAsync(ctx);
             var p1 = ctx.RequestServices.GetRequiredService<global::DiagnosticTest.ITodoService>();
             var result = global::DiagnosticTest.TodoApi.GetById(p0, p1);
-            return result switch
+            global::Microsoft.AspNetCore.Http.IResult httpResult = result switch
             {
-                global::ErrorOr.Failure failure => Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(ToProblem(failure.Errors)),
-                global::ErrorOr.Success<string> success => Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value)),
+                global::ErrorOr.Failure failure => ToProblem(failure.Errors),
+                global::ErrorOr.Success<string> success => global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value),
                 null => throw new global::System.InvalidOperationException(
                     "ErrorOrX: handler 'global::DiagnosticTest.TodoApi.GetById' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
                     "Return a value, an Error, or a Success<T> or Failure case instead.")
             };
+            return httpResult.ExecuteAsync(ctx);
         }
 
         private static bool TryGetRouteValue(HttpContext ctx, string name, out string? value)
@@ -142,7 +137,6 @@ namespace ErrorOr.Generated
 
         private static global::Microsoft.AspNetCore.Http.IResult ToProblem(global::System.Collections.Generic.IReadOnlyList<global::ErrorOr.Error> errors)
         {
-            if (errors.Count is 0) return global::Microsoft.AspNetCore.Http.TypedResults.Problem();
             var hasValidation = false;
             for (var i = 0; i < errors.Count; i++) if (errors[i].Type == global::ErrorOr.ErrorType.Validation) { hasValidation = true; break; }
             if (hasValidation)

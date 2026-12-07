@@ -35,7 +35,7 @@ public sealed partial class ErrorOrEndpointGenerator
         {
             code.AppendLine();
             code.AppendLine(
-                "            // Register ErrorOrX validation resolver for .NET 10 validation infrastructure");
+                "            // Register ErrorOrX validation resolver for .NET 11 validation infrastructure");
             code.AppendLine(
                 $"            services.Configure<{WellKnownTypes.Fqn.ValidationOptions}>(static options =>");
             code.AppendLine("            {");

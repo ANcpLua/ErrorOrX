@@ -1,7 +1,7 @@
 namespace ErrorOr.Generators.Emitters;
 
 /// <summary>
-///     Emits the per-parameter C# binding code consumed by the generated <c>Invoke_Ep{N}_Core</c>
+///     Emits the per-parameter C# binding code consumed by the generated <c>Invoke_Ep{N}</c>
 ///     methods. Partial across:
 ///     <list type="bullet">
 ///         <item><c>BindingCodeEmitter.cs</c> — Dispatcher, Route, and special / service / form-file bindings.</item>
@@ -19,13 +19,13 @@ internal static partial class BindingCodeEmitter
     ///     Emits parameter binding code and returns whether BindFail helper is used.
     /// </summary>
     internal static bool EmitParameterBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         var source = param.Source;
 
-        if (source == ParameterSource.Route) return EmitRouteBinding(code, in param, paramName, bindFailFn);
-        if (source == ParameterSource.Query) return EmitQueryBinding(code, in param, paramName, bindFailFn);
-        if (source == ParameterSource.Header) return EmitHeaderBinding(code, in param, paramName, bindFailFn);
+        if (source == ParameterSource.Route) return EmitRouteBinding(code, in param, paramName, bindFailFn, isAsync);
+        if (source == ParameterSource.Query) return EmitQueryBinding(code, in param, paramName, bindFailFn, isAsync);
+        if (source == ParameterSource.Header) return EmitHeaderBinding(code, in param, paramName, bindFailFn, isAsync);
         if (source == ParameterSource.Body) return EmitBodyBinding(code, in param, paramName, bindFailFn);
         if (source == ParameterSource.Service) return EmitServiceBinding(code, in param, paramName);
         if (source == ParameterSource.KeyedService) return EmitKeyedServiceBinding(code, in param, paramName);
@@ -33,12 +33,12 @@ internal static partial class BindingCodeEmitter
         if (source == ParameterSource.CancellationToken) return EmitCancellationTokenBinding(code, paramName);
         if (source == ParameterSource.Stream) return EmitStreamBinding(code, paramName);
         if (source == ParameterSource.PipeReader) return EmitPipeReaderBinding(code, paramName);
-        if (source == ParameterSource.FormFile) return EmitFormFileBinding(code, in param, paramName, bindFailFn);
+        if (source == ParameterSource.FormFile) return EmitFormFileBinding(code, in param, paramName, bindFailFn, isAsync);
         if (source == ParameterSource.FormFiles) return EmitFormFilesBinding(code, paramName);
         if (source == ParameterSource.FormCollection) return EmitFormCollectionBinding(code, paramName);
-        if (source == ParameterSource.Form) return EmitFormBinding(code, in param, paramName, bindFailFn);
+        if (source == ParameterSource.Form) return EmitFormBinding(code, in param, paramName, bindFailFn, isAsync);
         if (source == ParameterSource.AsParameters)
-            return EmitAsParametersBinding(code, in param, paramName, bindFailFn);
+            return EmitAsParametersBinding(code, in param, paramName, bindFailFn, isAsync);
 
         throw new ArgumentOutOfRangeException(nameof(param), $"Unknown parameter source: {source}");
     }
@@ -93,24 +93,45 @@ internal static partial class BindingCodeEmitter
     }
 
     private static bool EmitFormFileBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         code.AppendLine($"            var {paramName} = form.Files.GetFile(\"{param.KeyName ?? param.Name}\");");
         if (param.IsNullable) return false;
 
         code.AppendLine(
-            $"            if ({paramName} is null) return {bindFailFn}(\"{param.Name}\", \"is required\");");
+            $"            if ({paramName} is null) {FormatInlineBindFail(bindFailFn, param.Name, "is required", isAsync)}");
         return true;
     }
 
     private static bool EmitRouteBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         var routeName = param.KeyName ?? param.Name;
         code.AppendLine(
             param.TypeFqn.IsStringType()
-                ? $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName})) return {bindFailFn}(\"{param.Name}\", \"is missing from route\");"
-                : $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName}Raw) || !{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName, param.CustomBinding)}) return {bindFailFn}(\"{param.Name}\", \"has invalid format\");");
+                ? $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName})) {FormatInlineBindFail(bindFailFn, param.Name, "is missing from route", isAsync)}"
+                : $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName}Raw) || !{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName, param.CustomBinding)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
         return true;
+    }
+
+    private static string FormatInlineBindFail(string bindFailFn, string paramName, string reason, bool isAsync)
+    {
+        return isAsync
+            ? $"{{ await {bindFailFn}(\"{paramName}\", \"{reason}\").ExecuteAsync(ctx); return; }}"
+            : $"return {bindFailFn}(\"{paramName}\", \"{reason}\").ExecuteAsync(ctx);";
+    }
+
+    private static void AppendBlockBindFail(StringBuilder code, string indent, string bindFailFn, string paramName,
+        string reason, bool isAsync)
+    {
+        if (isAsync)
+        {
+            code.AppendLine($"{indent}await {bindFailFn}(\"{paramName}\", \"{reason}\").ExecuteAsync(ctx);");
+            code.AppendLine($"{indent}return;");
+        }
+        else
+        {
+            code.AppendLine($"{indent}return {bindFailFn}(\"{paramName}\", \"{reason}\").ExecuteAsync(ctx);");
+        }
     }
 }

@@ -25,7 +25,6 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine(
             $"        private static {WellKnownTypes.Fqn.Result} ToProblem({WellKnownTypes.Fqn.ReadOnlyList}<{WellKnownTypes.Fqn.Error}> errors)");
         code.AppendLine("        {");
-        code.AppendLine($"            if (errors.Count is 0) return {WellKnownTypes.Fqn.TypedResults.Problem}();");
         code.AppendLine("            var hasValidation = false;");
         code.Append("            for (var i = 0; i < errors.Count; i++) if (errors[i].Type == ").Append(WellKnownTypes.Fqn.ErrorType).AppendLine(".Validation) { hasValidation = true; break; }");
         code.AppendLine("            if (hasValidation)");

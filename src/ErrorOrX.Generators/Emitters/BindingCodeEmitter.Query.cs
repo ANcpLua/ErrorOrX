@@ -9,15 +9,15 @@ namespace ErrorOr.Generators.Emitters;
 internal static partial class BindingCodeEmitter
 {
     private static bool EmitQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         if (param.CustomBinding is CustomBindingMethod.BindAsync or CustomBindingMethod.BindAsyncWithParam)
             return EmitBindAsyncBinding(code, in param, paramName, bindFailFn);
 
         var queryKey = param.KeyName ?? param.Name;
         return param is { IsCollection: true, CollectionItemTypeFqn: { } itemType }
-            ? EmitCollectionQueryBinding(code, in param, paramName, queryKey, itemType, bindFailFn)
-            : EmitScalarQueryBinding(code, in param, paramName, queryKey, bindFailFn);
+            ? EmitCollectionQueryBinding(code, in param, paramName, queryKey, itemType, bindFailFn, isAsync)
+            : EmitScalarQueryBinding(code, in param, paramName, queryKey, bindFailFn, isAsync);
     }
 
     private static bool EmitBindAsyncBinding(StringBuilder code, in EndpointParameter param, string paramName,
@@ -28,12 +28,12 @@ internal static partial class BindingCodeEmitter
         if (param.IsNullable) return false;
 
         code.AppendLine(
-            $"            if ({paramName} is null) return {bindFailFn}(\"{param.Name}\", \"binding failed\");");
+            $"            if ({paramName} is null) {{ await {bindFailFn}(\"{param.Name}\", \"binding failed\").ExecuteAsync(ctx); return; }}");
         return true;
     }
 
     private static bool EmitCollectionQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string queryKey, string itemType, string bindFailFn)
+        string queryKey, string itemType, string bindFailFn, bool isAsync)
     {
         code.AppendLine($"            var {paramName}Raw = ctx.Request.Query[\"{queryKey}\"];");
         code.AppendLine($"            var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
@@ -51,7 +51,7 @@ internal static partial class BindingCodeEmitter
             code.AppendLine(
                 $"                if ({GetTryParseExpression(itemType, "item", "parsedItem")}) {paramName}List.Add(parsedItem);");
             code.AppendLine(
-                $"                else if (!string.IsNullOrEmpty(item)) return {bindFailFn}(\"{param.Name}\", \"has invalid item format\");");
+                $"                else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
         }
 
         code.AppendLine("            }");
@@ -62,7 +62,7 @@ internal static partial class BindingCodeEmitter
     }
 
     private static bool EmitScalarQueryBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string queryKey, string bindFailFn)
+        string queryKey, string bindFailFn, bool isAsync)
     {
         var usesBindFail = false;
         var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
@@ -76,7 +76,7 @@ internal static partial class BindingCodeEmitter
         else
         {
             usesBindFail = true;
-            code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"is required\");");
+            AppendBlockBindFail(code, "                ", bindFailFn, param.Name, "is required", isAsync);
         }
 
         code.AppendLine("            }");
@@ -90,7 +90,7 @@ internal static partial class BindingCodeEmitter
         {
             usesBindFail = true;
             code.AppendLine(
-                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName + "Temp", param.CustomBinding)}) return {bindFailFn}(\"{param.Name}\", \"has invalid format\");");
+                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName + "Temp", param.CustomBinding)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
             code.AppendLine($"                {paramName} = {paramName}Temp;");
         }
 
@@ -99,7 +99,7 @@ internal static partial class BindingCodeEmitter
     }
 
     private static bool EmitHeaderBinding(StringBuilder code, in EndpointParameter param, string paramName,
-        string bindFailFn)
+        string bindFailFn, bool isAsync)
     {
         var key = param.KeyName ?? param.Name;
         var usesBindFail = false;
@@ -117,7 +117,7 @@ internal static partial class BindingCodeEmitter
             else
             {
                 usesBindFail = true;
-                code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"is required\");");
+                AppendBlockBindFail(code, "                ", bindFailFn, param.Name, "is required", isAsync);
             }
 
             code.AppendLine("            }");
@@ -141,7 +141,7 @@ internal static partial class BindingCodeEmitter
                 code.AppendLine(
                     $"                    if ({GetTryParseExpression(itemType, "item", "parsedItem")}) {paramName}List.Add(parsedItem);");
                 code.AppendLine(
-                    $"                    else if (!string.IsNullOrEmpty(item)) return {bindFailFn}(\"{param.Name}\", \"has invalid item format\");");
+                    $"                    else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
             }
             code.AppendLine("                }");
             var isArray = param.TypeFqn.EndsWithOrdinal("[]");
@@ -162,7 +162,7 @@ internal static partial class BindingCodeEmitter
             else
             {
                 usesBindFail = true;
-                code.AppendLine($"                return {bindFailFn}(\"{param.Name}\", \"is required\");");
+                AppendBlockBindFail(code, "                ", bindFailFn, param.Name, "is required", isAsync);
             }
 
             code.AppendLine("            }");
@@ -176,7 +176,8 @@ internal static partial class BindingCodeEmitter
             {
                 usesBindFail = true;
                 code.AppendLine(
-                    $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) return {bindFailFn}(\"{param.Name}\", \"has invalid format\"); {paramName} = {paramName}Temp;");
+                    $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+                code.AppendLine($"                {paramName} = {paramName}Temp;");
             }
         }
 

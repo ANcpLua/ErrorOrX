@@ -105,25 +105,20 @@ namespace ErrorOr.Generated
             return new ErrorOrEndpointsBuilder(services);
         }
 
-        private static async Task Invoke_Ep0(HttpContext ctx)
-        {
-            var result = await Invoke_Ep0_Core(ctx);
-            await result.ExecuteAsync(ctx);
-        }
-
-        private static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Invoke_Ep0_Core(HttpContext ctx)
+        private static Task Invoke_Ep0(HttpContext ctx)
         {
             var result = global::VersioningTest.TodoApi.GetAll();
-            return result switch
+            global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> httpResult = result switch
             {
                 global::ErrorOr.Failure failure => Fail(failure),
-                global::ErrorOr.Success<string> success => Task.FromResult<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>>(global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value)),
+                global::ErrorOr.Success<string> success => global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value),
                 null => throw new global::System.InvalidOperationException(
                     "ErrorOrX: handler 'global::VersioningTest.TodoApi.GetAll' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
                     "Return a value, an Error, or a Success<T> or Failure case instead.")
             };
+            return httpResult.ExecuteAsync(ctx);
 
-            static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Fail(global::ErrorOr.Failure failure)
+            static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> Fail(global::ErrorOr.Failure failure)
             {
                 var first = failure.Errors[0];
                 var problem = new global::Microsoft.AspNetCore.Mvc.ProblemDetails
@@ -160,7 +155,6 @@ namespace ErrorOr.Generated
 
         private static global::Microsoft.AspNetCore.Http.IResult ToProblem(global::System.Collections.Generic.IReadOnlyList<global::ErrorOr.Error> errors)
         {
-            if (errors.Count is 0) return global::Microsoft.AspNetCore.Http.TypedResults.Problem();
             var hasValidation = false;
             for (var i = 0; i < errors.Count; i++) if (errors[i].Type == global::ErrorOr.ErrorType.Validation) { hasValidation = true; break; }
             if (hasValidation)

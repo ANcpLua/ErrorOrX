@@ -3,7 +3,7 @@ using ErrorOr.Generators.Emitters;
 namespace ErrorOr.Generators;
 
 /// <summary>
-///     Emits the error-to-result dispatch inside <c>Invoke_Ep{N}_Core</c>:
+///     Emits the error-to-result dispatch inside <c>Invoke_Ep{N}</c>:
 ///     <list type="bullet">
 ///         <item>Union-type path that switches on <see cref="ErrorMapping" /> ErrorType-to-Result factories.</item>
 ///         <item>Validation handling (DataAnnotations + Error.Validation aggregation).</item>
@@ -22,17 +22,13 @@ public sealed partial class ErrorOrEndpointGenerator
         in EndpointDescriptor ep,
         in InvokerContext ctx)
     {
-        var returnType = ctx.NeedsAwait
-            ? ctx.UnionResult.ReturnTypeFqn
-            : $"Task<{ctx.UnionResult.ReturnTypeFqn}>";
-
-        code.AppendLine($"            static {returnType} Fail({WellKnownTypes.Fqn.Failure} failure)");
+        code.AppendLine($"            static {ctx.ResultTypeFqn} Fail({WellKnownTypes.Fqn.Failure} failure)");
         code.AppendLine("            {");
         code.AppendLine("                var first = failure.Errors[0];");
 
-        EmitValidationHandling(code, in ep, in ctx);
+        EmitValidationHandling(code, in ep);
         EmitProblemDetailsBuilding(code);
-        EmitErrorTypeSwitch(code, in ep, in ctx);
+        EmitErrorTypeSwitch(code, in ep);
 
         code.AppendLine("            }");
     }
@@ -51,8 +47,7 @@ public sealed partial class ErrorOrEndpointGenerator
         return successInfo.Factory;
     }
 
-    private static void EmitValidationHandling(StringBuilder code, in EndpointDescriptor ep,
-        in InvokerContext ctx)
+    private static void EmitValidationHandling(StringBuilder code, in EndpointDescriptor ep)
     {
         var hasValidation = !ep.ErrorInference.InferredErrorTypeNames.IsDefaultOrEmpty &&
                             ep.ErrorInference.InferredErrorTypeNames.AsImmutableArray()
@@ -67,7 +62,7 @@ public sealed partial class ErrorOrEndpointGenerator
             "e.Code", "e.Description",
             $"e.Type != {WellKnownTypes.Fqn.ErrorType}.Validation");
         code.AppendLine(
-            $"                    return {ctx.WrapReturn($"{WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict)")};");
+            $"                    return {WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict);");
         code.AppendLine("                }");
     }
 
@@ -84,8 +79,7 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine();
     }
 
-    private static void EmitErrorTypeSwitch(StringBuilder code, in EndpointDescriptor ep,
-        in InvokerContext ctx)
+    private static void EmitErrorTypeSwitch(StringBuilder code, in EndpointDescriptor ep)
     {
         var handlerFqn = $"{ep.HandlerContainingTypeFqn}.{ep.HandlerMethodName}";
         code.AppendLine("                switch (first.Type)");
@@ -101,7 +95,7 @@ public sealed partial class ErrorOrEndpointGenerator
                 var factory = ErrorMapping.GetFactory(errorTypeName);
 
                 code.AppendLine($"                    case {WellKnownTypes.Fqn.ErrorType}.{errorTypeName}:");
-                code.AppendLine($"                        return {ctx.WrapReturn(factory)};");
+                code.AppendLine($"                        return {factory};");
             }
         }
 

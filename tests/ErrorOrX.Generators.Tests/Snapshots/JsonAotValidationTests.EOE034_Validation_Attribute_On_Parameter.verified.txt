@@ -100,21 +100,14 @@ namespace ErrorOr.Generated
 
         private static async Task Invoke_Ep0(HttpContext ctx)
         {
-            var result = await Invoke_Ep0_Core(ctx);
-            await result.ExecuteAsync(ctx);
-        }
-
-        private static async Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Invoke_Ep0_Core(HttpContext ctx)
-        {
             static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> BindFail(string param, string reason)
                 => global::Microsoft.AspNetCore.Http.TypedResults.ValidationProblem(new global::System.Collections.Generic.Dictionary<string, string[]> { [param] = [reason] });
 
             static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> BindFail415()
                 => global::Microsoft.AspNetCore.Http.TypedResults.StatusCode(415);
 
-            if (ctx.Request.ContentLength is null or 0)
-                return BindFail("request", "is required");
-            if (!ctx.Request.HasJsonContentType()) return BindFail415();
+            if (ctx.Request.ContentLength is null or 0) { await BindFail("request", "is required").ExecuteAsync(ctx); return; }
+            if (!ctx.Request.HasJsonContentType()) { await BindFail415().ExecuteAsync(ctx); return; }
             global::DiagnosticTest.CreateTodoRequest? p0;
             try
             {
@@ -122,9 +115,10 @@ namespace ErrorOr.Generated
             }
             catch (global::System.Text.Json.JsonException)
             {
-                return BindFail("request", "has invalid JSON format");
+                await BindFail("request", "has invalid JSON format").ExecuteAsync(ctx);
+                return;
             }
-            if (p0 is null) return BindFail("request", "is required");
+            if (p0 is null) { await BindFail("request", "is required").ExecuteAsync(ctx); return; }
 
             // BCL Validation
             var p0ValidationResults = new global::System.Collections.Generic.List<global::System.ComponentModel.DataAnnotations.ValidationResult>();
@@ -144,11 +138,13 @@ namespace ErrorOr.Generated
                         validationDict[key] = arr;
                     }
                 }
-                return global::Microsoft.AspNetCore.Http.TypedResults.ValidationProblem(validationDict);
+                global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> validationResult = global::Microsoft.AspNetCore.Http.TypedResults.ValidationProblem(validationDict);
+                await validationResult.ExecuteAsync(ctx);
+                return;
             }
 
             var result = global::DiagnosticTest.TodoApi.Create(p0!);
-            return result switch
+            global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> httpResult = result switch
             {
                 global::ErrorOr.Failure failure => Fail(failure),
                 global::ErrorOr.Success<string> success => global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value),
@@ -156,6 +152,7 @@ namespace ErrorOr.Generated
                     "ErrorOrX: handler 'global::DiagnosticTest.TodoApi.Create' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
                     "Return a value, an Error, or a Success<T> or Failure case instead.")
             };
+            await httpResult.ExecuteAsync(ctx);
 
             static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> Fail(global::ErrorOr.Failure failure)
             {
@@ -194,7 +191,6 @@ namespace ErrorOr.Generated
 
         private static global::Microsoft.AspNetCore.Http.IResult ToProblem(global::System.Collections.Generic.IReadOnlyList<global::ErrorOr.Error> errors)
         {
-            if (errors.Count is 0) return global::Microsoft.AspNetCore.Http.TypedResults.Problem();
             var hasValidation = false;
             for (var i = 0; i < errors.Count; i++) if (errors[i].Type == global::ErrorOr.ErrorType.Validation) { hasValidation = true; break; }
             if (hasValidation)

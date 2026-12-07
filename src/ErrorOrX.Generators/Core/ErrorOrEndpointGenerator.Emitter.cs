@@ -9,7 +9,7 @@ namespace ErrorOr.Generators;
 ///     Orchestrates the per-emission-phase partials:
 ///     <list type="bullet">
 ///         <item><c>Emitter.Versioning.cs</c> — API version set + per-endpoint versioning calls.</item>
-///         <item><c>Emitter.Invoker.cs</c> — Per-endpoint wrapper/core method emission and bind helpers.</item>
+///         <item><c>Emitter.Invoker.cs</c> — Per-endpoint invoker method emission and bind helpers.</item>
 ///         <item><c>Emitter.ErrorHandling.cs</c> — Error-to-ProblemDetails / Results-union dispatch.</item>
 ///         <item><c>Emitter.JsonContext.cs</c>, <c>Emitter.Options.cs</c>, <c>Emitter.Support.cs</c> — Existing partials.</item>
 ///     </list>

@@ -3,19 +3,11 @@ using ErrorOr.Generators.Emitters;
 namespace ErrorOr.Generators;
 
 /// <summary>
-///     Per-endpoint invoker emission. Generates the two-method AOT-safe pattern:
-///     <list type="number">
-///         <item>
-///             <c>Invoke_Ep{N}</c> — the <c>RequestDelegate</c> the endpoint is mapped with; it writes the core's
-///             typed result with <c>IResult.ExecuteAsync</c>.
-///         </item>
-///         <item>
-///             <c>Invoke_Ep{N}_Core</c> — binding, validation and dispatch, returning the typed
-///             <c>Results&lt;...&gt;</c> union so the compiler checks every result against the declared responses.
-///         </item>
-///     </list>
-///     Also emits the bind-failure helpers (<c>BindFail</c>, <c>BindFail415</c>) and the
-///     DataAnnotations validation block before the handler call.
+///     Per-endpoint invoker emission. Generates a single AOT-safe <c>RequestDelegate</c>
+///     (<c>Invoke_Ep{N}(HttpContext ctx)</c>) per endpoint that binds parameters, validates,
+///     invokes the handler, checks the response against the typed <c>Results&lt;...&gt;</c> union,
+///     and writes it via <c>ExecuteAsync(ctx)</c>. Synchronous endpoints avoid an async state machine
+///     and return <c>ExecuteAsync(ctx)</c> directly.
 /// </summary>
 public sealed partial class ErrorOrEndpointGenerator
 {
@@ -25,8 +17,7 @@ public sealed partial class ErrorOrEndpointGenerator
         var ctx = ComputeInvokerContext(in ep, index, aotValidation);
         var (bodyCode, usesBindFail) = EmitBodyCode(in ep, in ctx, aotValidation);
 
-        EmitWrapperMethod(code, in ctx);
-        EmitCoreMethod(code, bodyCode, in ctx, usesBindFail);
+        EmitInvokerMethod(code, bodyCode, in ctx, usesBindFail);
     }
 
     /// <summary>
@@ -34,7 +25,7 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     Microsoft.Extensions.Validation (<paramref name="aotValidation" />) AND at least one parameter
     ///     has a source-generated <c>ValidatableTypeInfo</c> (a type with validatable properties).
     ///     Such a parameter is validated via the async <c>ValidatableTypeInfo.ValidateAsync</c>, which
-    ///     forces the core method to be async.
+    ///     forces the invoker method to be async.
     /// </summary>
     private static bool UsesAotValidation(in EndpointDescriptor ep, bool aotValidation)
     {
@@ -64,9 +55,11 @@ public sealed partial class ErrorOrEndpointGenerator
             ep.ErrorInference.DeclaredProducesErrors, hasBodyBinding,
             ep.IsAcceptedResponse, ep.Middleware, ep.HasParameterValidation);
 
+        var resultTypeFqn = ep.Sse.IsSse ? WellKnownTypes.Fqn.Result : unionResult.ReturnTypeFqn;
         var needsAwait = ep.IsAsync || hasBodyBinding || ep.HasBindAsyncParam || UsesAotValidation(in ep, aotValidation);
 
-        return new InvokerContext(successInfo, unionResult, hasFormBinding, hasBodyBinding, needsAwait, index);
+        return new InvokerContext(successInfo, unionResult, resultTypeFqn, hasFormBinding, hasBodyBinding, needsAwait,
+            index);
     }
 
     private static (StringBuilder Code, bool UsesBindFail) EmitBodyCode(
@@ -85,7 +78,8 @@ public sealed partial class ErrorOrEndpointGenerator
         for (var i = 0; i < ep.HandlerParameters.Length; i++)
         {
             var param = ep.HandlerParameters[i];
-            usesBindFail |= BindingCodeEmitter.EmitParameterBinding(bodyCode, in param, $"p{i}", "BindFail");
+            usesBindFail |= BindingCodeEmitter.EmitParameterBinding(bodyCode, in param, $"p{i}", "BindFail",
+                ctx.NeedsAwait);
             if (i > 0) args.Append(", ");
 
             args.Append(BindingCodeEmitter.BuildArgumentExpression(in param, $"p{i}"));
@@ -102,10 +96,10 @@ public sealed partial class ErrorOrEndpointGenerator
         }
 
         if (bclValidationParams.Count > 0)
-            EmitBclValidation(bodyCode, bclValidationParams, ctx.UnionResult.ReturnTypeFqn, ctx.NeedsAwait);
+            EmitBclValidation(bodyCode, bclValidationParams, ctx.ResultTypeFqn, ctx.NeedsAwait);
 
         if (aotValidationParams.Count > 0)
-            EmitAotValidation(bodyCode, aotValidationParams);
+            EmitAotValidation(bodyCode, aotValidationParams, ctx.ResultTypeFqn);
 
         var awaitKeyword = ep.IsAsync ? "await " : "";
         bodyCode.Append("            var result = ").Append(awaitKeyword).Append(ep.HandlerContainingTypeFqn)
@@ -117,10 +111,11 @@ public sealed partial class ErrorOrEndpointGenerator
     }
 
     /// <summary>
-    ///     Emits <c>return result switch { ... };</c> over the <c>ErrorOr&lt;TValue&gt;</c> union with one arm per case,
+    ///     Emits a switch expression over the <c>ErrorOr&lt;TValue&gt;</c> union with one arm per case,
     ///     <c>Failure</c> and <c>Success&lt;TValue&gt;</c>, and a <c>null</c> arm for the empty
-    ///     <c>default(ErrorOr&lt;TValue&gt;)</c> that throws. The compiler checks the switch expression for
-    ///     completeness (CS8509), so a case added to the union later is reported in the consumer's build.
+    ///     <c>default(ErrorOr&lt;TValue&gt;)</c> that throws, typed to <c>Results&lt;...&gt;</c> (or
+    ///     <c>IResult</c> for SSE / fallback endpoints) so the compiler checks every response against the
+    ///     declared union and checks exhaustiveness (CS8509).
     ///     A switch statement that names every case and <c>null</c> is not used: in an optimized build the SDK 11.0.100
     ///     compiler emits invalid IL for it (InvalidProgramException, measured 2026-12-07), the compiler issue
     ///     dotnet/roslyn 85809 that SDK 11.0.101 is expected to fix.
@@ -135,18 +130,21 @@ public sealed partial class ErrorOrEndpointGenerator
             ? $"{WellKnownTypes.Fqn.TypedResults.ServerSentEvents}(success.Value)"
             : GetSuccessFactoryWithLocation(in ep, ctx.SuccessInfo);
         var usesFailFunction = !ep.Sse.IsSse && ctx.UnionResult.CanUseUnion;
-        var failureArm = usesFailFunction ? "Fail(failure)" : ctx.WrapReturn("ToProblem(failure.Errors)");
+        var failureArm = usesFailFunction ? "Fail(failure)" : "ToProblem(failure.Errors)";
 
-        bodyCode.AppendLine("            return result switch");
+        bodyCode.AppendLine($"            {ctx.ResultTypeFqn} httpResult = result switch");
         bodyCode.AppendLine("            {");
         bodyCode.AppendLine($"                {WellKnownTypes.Fqn.Failure} failure => {failureArm},");
         bodyCode.AppendLine(
-            $"                {WellKnownTypes.Fqn.SuccessCase}<{ep.SuccessTypeFqn}> success => {ctx.WrapReturn(successFactory)},");
+            $"                {WellKnownTypes.Fqn.SuccessCase}<{ep.SuccessTypeFqn}> success => {successFactory},");
         bodyCode.AppendLine("                null => throw new global::System.InvalidOperationException(");
         bodyCode.AppendLine(
             $"                    \"ErrorOrX: handler '{handlerFqn}' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. \" +");
         bodyCode.AppendLine("                    \"Return a value, an Error, or a Success<T> or Failure case instead.\")");
         bodyCode.AppendLine("            };");
+        bodyCode.AppendLine(ctx.NeedsAwait
+            ? "            await httpResult.ExecuteAsync(ctx);"
+            : "            return httpResult.ExecuteAsync(ctx);");
 
         if (!usesFailFunction) return;
 
@@ -154,39 +152,23 @@ public sealed partial class ErrorOrEndpointGenerator
         EmitUnionTypeErrorHandling(bodyCode, in ep, in ctx);
     }
 
-    /// <summary>
-    ///     Emits the <c>RequestDelegate</c> the endpoint is mapped with: it awaits the typed result of the core method
-    ///     and writes it with <c>IResult.ExecuteAsync</c>, which is what <c>RequestDelegateFactory</c> would do for a
-    ///     <c>Task&lt;Results&lt;...&gt;&gt;</c> handler, without the factory's reflection.
-    /// </summary>
-    private static void EmitWrapperMethod(StringBuilder code, in InvokerContext ctx)
-    {
-        code.AppendLine($"        private static async Task {ctx.WrapperName}(HttpContext ctx)");
-        code.AppendLine("        {");
-        code.AppendLine($"            var result = await {ctx.CoreName}(ctx);");
-        code.AppendLine("            await result.ExecuteAsync(ctx);");
-        code.AppendLine("        }");
-        code.AppendLine();
-    }
-
-    private static void EmitCoreMethod(
+    private static void EmitInvokerMethod(
         StringBuilder code,
         StringBuilder bodyCode,
         in InvokerContext ctx,
         bool usesBindFail)
     {
-        var returnType = ctx.UnionResult.ReturnTypeFqn;
         code.AppendLine(
             ctx.NeedsAwait
-                ? $"        private static async Task<{returnType}> {ctx.CoreName}(HttpContext ctx)"
-                : $"        private static Task<{returnType}> {ctx.CoreName}(HttpContext ctx)");
+                ? $"        private static async Task {ctx.MethodName}(HttpContext ctx)"
+                : $"        private static Task {ctx.MethodName}(HttpContext ctx)");
 
         code.AppendLine("        {");
 
         if (usesBindFail)
-            EmitBindFailHelper(code, returnType, ctx.NeedsAwait, ctx.UnionResult.UsesValidationProblemFor400);
+            EmitBindFailHelper(code, ctx.ResultTypeFqn, ctx.UnionResult.UsesValidationProblemFor400);
 
-        if (ctx.HasBodyBinding) EmitBindFail415Helper(code, returnType, ctx.NeedsAwait);
+        if (ctx.HasBodyBinding) EmitBindFail415Helper(code, ctx.ResultTypeFqn);
 
         code.Append(bodyCode);
         code.AppendLine("        }");
@@ -198,7 +180,7 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     Uses System.ComponentModel.DataAnnotations.Validator.TryValidateObject for validation.
     /// </summary>
     private static void EmitBclValidation(StringBuilder code, List<(int Index, string ParamName)> validationParams,
-        string returnTypeFqn, bool isAsync)
+        string resultTypeFqn, bool isAsync)
     {
         code.AppendLine();
         code.AppendLine("            // BCL Validation");
@@ -215,10 +197,18 @@ public sealed partial class ErrorOrEndpointGenerator
                 "key", "vr.ErrorMessage ?? \"\"",
                 keyVarDecl: "var key = vr.MemberNames.FirstOrDefault() ?? \"\";");
 
-            var returnExpr = isAsync
-                ? $"{WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict)"
-                : $"Task.FromResult<{returnTypeFqn}>({WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict))";
-            code.AppendLine($"                return {returnExpr};");
+            code.AppendLine(
+                $"                {resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict);");
+            if (isAsync)
+            {
+                code.AppendLine("                await validationResult.ExecuteAsync(ctx);");
+                code.AppendLine("                return;");
+            }
+            else
+            {
+                code.AppendLine("                return validationResult.ExecuteAsync(ctx);");
+            }
+
             code.AppendLine("            }");
         }
 
@@ -229,10 +219,11 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     Emits AOT-safe validation using the source-generated <c>ValidatableTypeInfo</c>
     ///     (Microsoft.Extensions.Validation) — no reflection, so EOE034 does not apply. The generated
     ///     <c>{type}_TypeInfo.Instance.ValidateAsync</c> walks the source-generated property metadata and
-    ///     collects errors into <c>ValidateContext.ValidationErrors</c>. Always async (the core method is
+    ///     collects errors into <c>ValidateContext.ValidationErrors</c>. Always async (the invoker method is
     ///     forced async via <see cref="UsesAotValidation" />).
     /// </summary>
-    private static void EmitAotValidation(StringBuilder code, List<(string ParamName, string TypeFqn)> validationParams)
+    private static void EmitAotValidation(StringBuilder code, List<(string ParamName, string TypeFqn)> validationParams,
+        string resultTypeFqn)
     {
         code.AppendLine();
         code.AppendLine(
@@ -262,28 +253,23 @@ public sealed partial class ErrorOrEndpointGenerator
             code.AppendLine($"                    {paramName}Errors[{paramName}Entry.Key] = {paramName}Messages;");
             code.AppendLine("                }");
             code.AppendLine(
-                $"                return {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}Errors);");
+                $"                {resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}Errors);");
+            code.AppendLine("                await validationResult.ExecuteAsync(ctx);");
+            code.AppendLine("                return;");
             code.AppendLine("            }");
         }
 
         code.AppendLine();
     }
 
-    private static void EmitBindFailHelper(StringBuilder code, string returnTypeFqn, bool isAsync,
-        bool useValidationProblem)
+    private static void EmitBindFailHelper(StringBuilder code, string returnTypeFqn, bool useValidationProblem)
     {
-        var returnType = isAsync ? returnTypeFqn : $"Task<{returnTypeFqn}>";
-
         if (useValidationProblem)
         {
             // Use ValidationProblem to match the Results<..., ValidationProblem, ...> union type
-            const string ValidationProblemExpr =
-                $"{WellKnownTypes.Fqn.TypedResults.ValidationProblem}(new {WellKnownTypes.Fqn.Dictionary}<string, string[]> {{ [param] = [reason] }})";
-            var returnExpr =
-                isAsync ? ValidationProblemExpr : $"Task.FromResult<{returnTypeFqn}>({ValidationProblemExpr})";
-
-            code.AppendLine($"            static {returnType} BindFail(string param, string reason)");
-            code.AppendLine($"                => {returnExpr};");
+            code.AppendLine($"            static {returnTypeFqn} BindFail(string param, string reason)");
+            code.AppendLine(
+                $"                => {WellKnownTypes.Fqn.TypedResults.ValidationProblem}(new {WellKnownTypes.Fqn.Dictionary}<string, string[]> {{ [param] = [reason] }});");
         }
         else
         {
@@ -298,53 +284,41 @@ public sealed partial class ErrorOrEndpointGenerator
             code.AppendLine("            };");
             code.AppendLine();
 
-            const string BadRequestExpr =
-                $"{WellKnownTypes.Fqn.TypedResults.BadRequest}(CreateBindProblem(param, reason))";
-            var returnExpr = isAsync ? BadRequestExpr : $"Task.FromResult<{returnTypeFqn}>({BadRequestExpr})";
-
-            code.AppendLine($"            static {returnType} BindFail(string param, string reason)");
-            code.AppendLine($"                => {returnExpr};");
+            code.AppendLine($"            static {returnTypeFqn} BindFail(string param, string reason)");
+            code.AppendLine(
+                $"                => {WellKnownTypes.Fqn.TypedResults.BadRequest}(CreateBindProblem(param, reason));");
         }
 
         code.AppendLine();
     }
 
-    private static void EmitBindFail415Helper(StringBuilder code, string returnTypeFqn, bool isAsync)
+    private static void EmitBindFail415Helper(StringBuilder code, string returnTypeFqn)
     {
-        const string Expr = $"{WellKnownTypes.Fqn.TypedResults.StatusCode}(415)";
-        var returnExpr = isAsync ? Expr : $"Task.FromResult<{returnTypeFqn}>({Expr})";
-        var returnType = isAsync ? returnTypeFqn : $"Task<{returnTypeFqn}>";
-
-        code.AppendLine($"            static {returnType} BindFail415()");
-        code.AppendLine($"                => {returnExpr};");
+        code.AppendLine($"            static {returnTypeFqn} BindFail415()");
+        code.AppendLine($"                => {WellKnownTypes.Fqn.TypedResults.StatusCode}(415);");
         code.AppendLine();
     }
 
     private static void EmitFormContentTypeGuard(StringBuilder code)
     {
         code.AppendLine(
-            "            if (!ctx.Request.HasFormContentType) return BindFail415();");
+            "            if (!ctx.Request.HasFormContentType) { await BindFail415().ExecuteAsync(ctx); return; }");
         code.AppendLine("            var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);");
         code.AppendLine();
     }
 
     /// <summary>
-    ///     Context for invoker emission, holding precomputed values and providing helper methods.
+    ///     Context for invoker emission, holding precomputed values for a single endpoint.
     /// </summary>
     private readonly record struct InvokerContext(
         SuccessResponseInfo SuccessInfo,
         UnionTypeResult UnionResult,
+        string ResultTypeFqn,
         bool HasFormBinding,
         bool HasBodyBinding,
         bool NeedsAwait,
         int Index)
     {
-        public string WrapperName => $"Invoke_Ep{Index}";
-        public string CoreName => $"Invoke_Ep{Index}_Core";
-
-        public string WrapReturn(string expr)
-        {
-            return NeedsAwait ? expr : $"Task.FromResult<{UnionResult.ReturnTypeFqn}>({expr})";
-        }
+        public string MethodName => $"Invoke_Ep{Index}";
     }
 }
