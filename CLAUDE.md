@@ -162,6 +162,7 @@ public static ErrorOr<List<Todo>> Search([FromQuery] SearchFilter filter) => ...
 
 ```csharp
 var builder = WebApplication.CreateSlimBuilder(args);
+builder.Services.AddErrorOrEndpoints(); // MapErrorOrEndpoints() throws at startup without it
 var app = builder.Build();
 app.MapErrorOrEndpoints();
 app.Run();
@@ -181,10 +182,10 @@ app.Run();
 internal partial class AppJsonSerializerContext : JsonSerializerContext { }
 
 // 2. Register with ErrorOrEndpoints
-builder.Services.AddErrorOrEndpoints(options => options
+builder.Services.AddErrorOrEndpoints()
     .UseJsonContext<AppJsonSerializerContext>()
     .WithCamelCase()
-    .WithIgnoreNulls());
+    .WithIgnoreNulls();
 
 var app = builder.Build();
 app.MapErrorOrEndpoints();

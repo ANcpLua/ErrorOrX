@@ -17,6 +17,13 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- `OpenApiTransformers.g.cs` (and with it `AddErrorOrOpenApi()`) is generated only when the project references
+  `Microsoft.AspNetCore.OpenApi`. Before, a web project without that package failed to build on the generated file.
+- README Quick Start is a complete app that builds and runs as printed (`AddErrorOrEndpoints()`, service
+  registration, `[ReturnsError]`), and the README states which package version targets which .NET.
+- Sample API: `TodoService` and `OrderService` are thread-safe singletons seeded with fixed IDs, so `GET` by id finds
+  seeded and newly created items (scoped registration returned 404 for every id). Sample README corrected
+  (`Updated` is 204, file list, 404 body, generated file layout).
 - `.github/workflows/aot-publish.yml`: resolve `Version` and `MicrosoftAspNetCoreOpenApiVersion` via
   `dotnet msbuild -getProperty:...` instead of raw XML parsing `Version.props` (which returned the unexpanded literal
   `$(DotNetRuntimeVersion)` and failed sample restore with `NU1015`), and update sample TFM to `net11.0`.

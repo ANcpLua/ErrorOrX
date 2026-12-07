@@ -30,21 +30,107 @@ dotnet add package ErrorOrX.Generators
 
 Includes the `ErrorOrX` runtime as a transitive dependency.
 
+**Versions (as of 2026-12-07).** The latest NuGet release, 5.4.3, targets .NET 10 (`net10.0`). This README describes
+`main`, which targets .NET 11 (`net11.0`), needs the .NET 11 SDK and ships with the next release. Until then,
+`dotnet add package ErrorOrX.Generators` installs 5.4.3, and with 5.4.3 the Quick Start below also needs
+`dotnet add package Microsoft.AspNetCore.OpenApi`: 5.4.3 generates its OpenAPI transformers even when that package is
+missing, and the build fails on them.
+
 ## Quick Start
+
+A complete app in two files. Start from an empty web project:
+
+```bash
+dotnet new web -n TodoDemo
+cd TodoDemo
+dotnet add package ErrorOrX.Generators
+```
+
+Replace `Program.cs`:
 
 ```csharp
 // Program.cs
-var app = WebApplication.CreateSlimBuilder(args).Build();
+var builder = WebApplication.CreateSlimBuilder(args);
+
+builder.Services.AddSingleton<ITodoService, TodoService>(); // one in-memory store for all requests
+builder.Services.AddErrorOrEndpoints();                     // required by MapErrorOrEndpoints()
+
+var app = builder.Build();
 app.MapErrorOrEndpoints();
 app.Run();
 ```
 
+Add `TodoApi.cs`:
+
 ```csharp
 // TodoApi.cs
-[Get("/api/todos/{id:guid}")]
-public static Task<ErrorOr<Todo>> GetById(Guid id, ITodoService svc, CancellationToken ct)
-    => svc.GetByIdAsync(id, ct);
+using System.Collections.Concurrent;
+using ErrorOr;
+
+public sealed record Todo(Guid Id, string Title);
+
+public sealed record CreateTodoRequest(string Title);
+
+public static class TodoApi
+{
+    [Get("/api/todos/{id:guid}")]
+    public static ErrorOr<Todo> GetById(Guid id, ITodoService svc) => svc.GetById(id);
+
+    [Post("/api/todos")]
+    public static ErrorOr<Todo> Create(CreateTodoRequest request, ITodoService svc) => svc.Create(request);
+}
+
+public interface ITodoService
+{
+    // The generator reads [ReturnsError] to type each endpoint's error responses (EOE024 without it).
+    [ReturnsError(ErrorType.NotFound, "Todo.NotFound")]
+    ErrorOr<Todo> GetById(Guid id);
+
+    [ReturnsError(ErrorType.Validation, "Todo.TitleRequired")]
+    ErrorOr<Todo> Create(CreateTodoRequest request);
+}
+
+public sealed class TodoService : ITodoService
+{
+    private readonly ConcurrentDictionary<Guid, Todo> _todos = new();
+
+    public ErrorOr<Todo> GetById(Guid id) =>
+        _todos.GetValueOrDefault(id).OrNotFound($"Todo {id} not found");
+
+    public ErrorOr<Todo> Create(CreateTodoRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title))
+            return Error.Validation("Todo.TitleRequired", "Title is required.");
+
+        var todo = new Todo(Guid.NewGuid(), request.Title);
+        _todos[todo.Id] = todo;
+        return todo;
+    }
+}
 ```
+
+Run it, then call it from a second terminal:
+
+```bash
+dotnet run --urls http://localhost:5080
+```
+
+```bash
+curl -i -X POST http://localhost:5080/api/todos -H "Content-Type: application/json" -d '{"title":"Walk the dog"}'
+# 200 {"id":"<new id>","title":"Walk the dog"}
+curl -i http://localhost:5080/api/todos/<new id>
+# 200 {"id":"<new id>","title":"Walk the dog"}
+curl -i http://localhost:5080/api/todos/00000000-0000-0000-0000-000000000000
+# 404 application/problem+json with "title":"Todo.NotFound"
+curl -i -X POST http://localhost:5080/api/todos -H "Content-Type: application/json" -d '{"title":""}'
+# 400 application/problem+json with the Todo.TitleRequired error
+```
+
+The generator inferred every binding: `id` from the route, `request` from the JSON body, `svc` from DI.
+
+For an OpenAPI document, add `Microsoft.AspNetCore.OpenApi`. The generator then also emits
+`builder.Services.AddErrorOrOpenApi()`, which calls `AddOpenApi()` with transformers built from your XML docs; serve
+the document with `app.MapOpenApi()`.
 
 Full working example: [`samples/ErrorOrX.Samples.Api/Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs) +
 [`TodoApi.cs`](samples/ErrorOrX.Samples.Api/TodoApi.cs).
@@ -187,10 +273,10 @@ Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/). Diagnostics-in
 
 ## Packages
 
-| Package               | Target           | Description                          |
-|-----------------------|------------------|--------------------------------------|
-| `ErrorOrX.Generators` | `netstandard2.0` | Source generator (pulls in ErrorOrX) |
-| `ErrorOrX`            | `net11.0`        | Runtime library (auto-referenced)    |
+| Package               | Target on `main` | Target in 5.4.3 (NuGet) | Description                          |
+|-----------------------|------------------|-------------------------|--------------------------------------|
+| `ErrorOrX.Generators` | `netstandard2.0` | `netstandard2.0`        | Source generator (pulls in ErrorOrX) |
+| `ErrorOrX`            | `net11.0`        | `net10.0`               | Runtime library (auto-referenced)    |
 
 ## Changelog
 
