@@ -23,7 +23,7 @@ public static partial class ErrorOrExtensions
     /// </summary>
     public static ErrorOr<TValue> ToErrorOr<TValue>(this IReadOnlyList<Error> errors)
     {
-        return new ErrorOr<TValue>(errors);
+        return new Failure(errors);
     }
 
     /// <summary>

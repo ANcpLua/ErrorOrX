@@ -19,7 +19,7 @@ public class MatchTests
 
         string ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return "Nice";
         }
 
@@ -73,7 +73,7 @@ public class MatchTests
 
         string ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return "Nice";
         }
 
@@ -129,7 +129,7 @@ public class MatchTests
 
         string ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return "Nice";
         }
 
@@ -156,7 +156,7 @@ public class MatchTests
 
         string ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return "Nice";
         }
 

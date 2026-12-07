@@ -13,7 +13,7 @@ public class ToErrorOrTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(Value);
+        result.SuccessValue.Should().Be(Value);
     }
 
     [Fact]

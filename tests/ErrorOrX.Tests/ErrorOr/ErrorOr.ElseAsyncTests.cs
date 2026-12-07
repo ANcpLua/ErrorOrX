@@ -16,7 +16,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo(errorOrString.Value);
+        result.SuccessValue.Should().BeEquivalentTo(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("Error count: 1");
+        result.SuccessValue.Should().BeEquivalentTo("Error count: 1");
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo(errorOrString.Value);
+        result.SuccessValue.Should().BeEquivalentTo(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("oh no");
+        result.SuccessValue.Should().BeEquivalentTo("oh no");
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     #region ElseDoAsync Tests
@@ -212,7 +212,7 @@ public class ElseAsyncTests
         // Assert
         result.IsError.Should().BeFalse();
         actionExecuted.Should().BeFalse();
-        result.Value.Should().Be("success");
+        result.SuccessValue.Should().Be("success");
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be("fallback value");
+        result.SuccessValue.Should().Be("fallback value");
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be("original");
+        result.SuccessValue.Should().Be("original");
     }
 
     [Fact]
@@ -314,7 +314,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be("original");
+        result.SuccessValue.Should().Be("original");
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public class ElseAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be("original");
+        result.SuccessValue.Should().Be("original");
     }
 
     #endregion

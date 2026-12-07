@@ -166,5 +166,55 @@ public sealed class ErrorOrEqualityTests
         hashCode1.Should().NotBe(hashCode2);
     }
 
+    // A C# 15 union declares no equality of its own; ErrorOr<TValue> declares it on the union body
+    // (Equals, Equals(object), GetHashCode, == and !=), so these pin the operators and the boxed path too.
+    [Fact]
+    public void Operators_CompareTheCases()
+    {
+        ErrorOr<Person> amichai = new Person("Amichai");
+        ErrorOr<Person> sameAmichai = new Person("Amichai");
+        ErrorOr<Person> notFound = Error.NotFound("Person.NotFound", "No such person");
+        ErrorOr<Person> sameNotFound = Error.NotFound("Person.NotFound", "No such person");
+
+        (amichai == sameAmichai).Should().BeTrue();
+        (amichai != sameAmichai).Should().BeFalse();
+        (notFound == sameNotFound).Should().BeTrue();
+        (amichai == notFound).Should().BeFalse();
+        (amichai != notFound).Should().BeTrue();
+    }
+
+    [Fact]
+    public void EqualsObject_WhenBoxed_ComparesTheCases()
+    {
+        ErrorOr<Person> amichai = new Person("Amichai");
+        object boxed = (ErrorOr<Person>)new Person("Amichai");
+
+        amichai.Equals(boxed).Should().BeTrue();
+        amichai.Equals((object)new Person("Amichai")).Should().BeFalse();
+        amichai.Equals((object?)null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Equals_WhenSameValueButDifferentCases_ShouldReturnFalse()
+    {
+        // ErrorOr<Error[]> can hold an error array as its success value; that success never equals a failure
+        // with the same errors, because the two cases stay distinct.
+        Error[] errors = [Error.Conflict()];
+        ErrorOr<Error[]> success = new Success<Error[]>(errors);
+        ErrorOr<Error[]> failure = new Failure(errors);
+
+        success.Equals(failure).Should().BeFalse();
+    }
+
+    [Fact]
+    public void HashSet_FindsAnEqualErrorOr()
+    {
+        var set = new HashSet<ErrorOr<Person>> { new Person("Amichai"), Error.Validation("A", "B") };
+
+        set.Should().Contain(new Person("Amichai"));
+        set.Should().Contain(Error.Validation("A", "B"));
+        set.Should().NotContain(new Person("Cersei"));
+    }
+
     private sealed record Person(string Name);
 }

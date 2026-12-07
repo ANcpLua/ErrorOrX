@@ -9,5 +9,8 @@
         <PackageReference Include="Roslynator.CodeAnalysis.Analyzers" PrivateAssets="all"/>
         <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all"/>
         <PackageReference Include="JonSkeet.RoslynAnalyzers" PrivateAssets="all"/>
+        <!-- Union rules (FP0404, FP0501-FP0503) on every match over ErrorOr<T> and the functional-core
+             rules on types marked [Fprog.FunctionalCore]. -->
+        <PackageReference Include="ANcpLua.Fprog.Analyzers" PrivateAssets="all" GeneratePathProperty="true"/>
     </ItemGroup>
 </Project>

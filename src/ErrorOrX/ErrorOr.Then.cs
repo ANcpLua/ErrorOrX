@@ -1,6 +1,6 @@
 namespace ErrorOr;
 
-public readonly partial record struct ErrorOr<TValue>
+public readonly partial union ErrorOr<TValue>
 {
     /// <summary>
     ///     If the state is a value, the provided function <paramref name="onValue" /> is executed and its result is returned.
@@ -9,29 +9,41 @@ public readonly partial record struct ErrorOr<TValue>
     /// <param name="onValue">The function to execute if the state is a value.</param>
     /// <returns>
     ///     The result from calling <paramref name="onValue" /> if state is value; otherwise the original
-    ///     <see cref="Errors" />.
+    ///     <see cref="Failure" />.
     /// </returns>
     public ErrorOr<TNextValue> Then<TNextValue>(Func<TValue, ErrorOr<TNextValue>> onValue)
     {
         _ = Guard.NotNull(onValue);
 
-        return IsError ? new ErrorOr<TNextValue>(_errors) : onValue(Value);
+        return this switch
+        {
+            Success<TValue> success => onValue(success.Value),
+            Failure failure => failure,
+            null => throw Uninitialized()
+        };
     }
 
     /// <summary>
     ///     If the state is a value, the provided <paramref name="action" /> is invoked.
     /// </summary>
     /// <param name="action">The action to execute if the state is a value.</param>
-    /// <returns>The original <see cref="ErrorOr" /> instance.</returns>
+    /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public ErrorOr<TValue> ThenDo(Action<TValue> action)
     {
         _ = Guard.NotNull(action);
 
-        if (IsError) return new ErrorOr<TValue>(_errors);
+        switch (this)
+        {
+            case Success<TValue> success:
+                action(success.Value);
+                return this;
+            case Failure:
+                return this;
+            case null:
+                break; // see the note in ErrorOr.Switch.cs
+        }
 
-        action(Value);
-
-        return this;
+        throw Uninitialized();
     }
 
     /// <summary>
@@ -41,15 +53,18 @@ public readonly partial record struct ErrorOr<TValue>
     /// <param name="onValue">The function to execute if the state is a value.</param>
     /// <returns>
     ///     The result from calling <paramref name="onValue" /> if state is value; otherwise the original
-    ///     <see cref="Errors" />.
+    ///     <see cref="Failure" />.
     /// </returns>
     public ErrorOr<TNextValue> Then<TNextValue>(Func<TValue, TNextValue> onValue)
     {
         _ = Guard.NotNull(onValue);
 
-        if (IsError) return new ErrorOr<TNextValue>(_errors);
-
-        return onValue(Value);
+        return this switch
+        {
+            Success<TValue> success => onValue(success.Value),
+            Failure failure => failure,
+            null => throw Uninitialized()
+        };
     }
 
     /// <summary>
@@ -60,31 +75,41 @@ public readonly partial record struct ErrorOr<TValue>
     /// <param name="onValue">The function to execute if the state is a value.</param>
     /// <returns>
     ///     The result from calling <paramref name="onValue" /> if state is value; otherwise the original
-    ///     <see cref="Errors" />.
+    ///     <see cref="Failure" />.
     /// </returns>
     public async Task<ErrorOr<TNextValue>> ThenAsync<TNextValue>(Func<TValue, Task<ErrorOr<TNextValue>>> onValue)
     {
         _ = Guard.NotNull(onValue);
 
-        if (IsError) return new ErrorOr<TNextValue>(_errors);
-
-        return await onValue(Value).ConfigureAwait(false);
+        return this switch
+        {
+            Success<TValue> success => await onValue(success.Value).ConfigureAwait(false),
+            Failure failure => failure,
+            null => throw Uninitialized()
+        };
     }
 
     /// <summary>
     ///     If the state is a value, the provided <paramref name="action" /> is invoked asynchronously.
     /// </summary>
     /// <param name="action">The action to execute if the state is a value.</param>
-    /// <returns>The original <see cref="ErrorOr" /> instance.</returns>
+    /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public async Task<ErrorOr<TValue>> ThenDoAsync(Func<TValue, Task> action)
     {
         _ = Guard.NotNull(action);
 
-        if (IsError) return new ErrorOr<TValue>(_errors);
+        switch (this)
+        {
+            case Success<TValue> success:
+                await action(success.Value).ConfigureAwait(false);
+                return this;
+            case Failure:
+                return this;
+            case null:
+                break; // see the note in ErrorOr.Switch.cs
+        }
 
-        await action(Value).ConfigureAwait(false);
-
-        return this;
+        throw Uninitialized();
     }
 
     /// <summary>
@@ -95,14 +120,17 @@ public readonly partial record struct ErrorOr<TValue>
     /// <param name="onValue">The function to execute if the state is a value.</param>
     /// <returns>
     ///     The result from calling <paramref name="onValue" /> if state is value; otherwise the original
-    ///     <see cref="Errors" />.
+    ///     <see cref="Failure" />.
     /// </returns>
     public async Task<ErrorOr<TNextValue>> ThenAsync<TNextValue>(Func<TValue, Task<TNextValue>> onValue)
     {
         _ = Guard.NotNull(onValue);
 
-        if (IsError) return new ErrorOr<TNextValue>(_errors);
-
-        return await onValue(Value).ConfigureAwait(false);
+        return this switch
+        {
+            Success<TValue> success => await onValue(success.Value).ConfigureAwait(false),
+            Failure failure => failure,
+            null => throw Uninitialized()
+        };
     }
 }

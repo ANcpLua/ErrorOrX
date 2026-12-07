@@ -1,30 +1,31 @@
 namespace ErrorOr;
 
-public readonly partial record struct ErrorOr<TValue>
+public readonly partial union ErrorOr<TValue>
 {
     /// <summary>
-    ///     Creates an <see cref="ErrorOr{TValue}" /> from a value.
+    ///     Creates the success case for <paramref name="value" />.
     /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value" /> is null.</exception>
     public static implicit operator ErrorOr<TValue>(TValue value)
     {
-        return new ErrorOr<TValue>(value);
+        return new Success<TValue>(value);
     }
 
     /// <summary>
-    ///     Creates an <see cref="ErrorOr{TValue}" /> from an error.
+    ///     Creates the failure case for <paramref name="error" />.
     /// </summary>
     public static implicit operator ErrorOr<TValue>(Error error)
     {
-        return new ErrorOr<TValue>(error);
+        return new Failure(error);
     }
 
     /// <summary>
-    ///     Creates an <see cref="ErrorOr{TValue}" /> from an array of errors.
+    ///     Creates the failure case for <paramref name="errors" />.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="errors" /> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="errors" /> is an empty array.</exception>
     public static implicit operator ErrorOr<TValue>(Error[] errors)
     {
-        return new ErrorOr<TValue>([.. Guard.NotNull(errors)]);
+        return new Failure(Guard.NotNull(errors));
     }
 }

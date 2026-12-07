@@ -16,7 +16,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo(errorOrString.Value);
+        result.SuccessValue.Should().BeEquivalentTo(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("Error count: 1");
+        result.SuccessValue.Should().BeEquivalentTo("Error count: 1");
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo(errorOrString.Value);
+        result.SuccessValue.Should().BeEquivalentTo(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("oh no");
+        result.SuccessValue.Should().BeEquivalentTo("oh no");
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(errorOrString.Value);
+        result.SuccessValue.Should().Be(errorOrString.SuccessValue);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("oh no");
+        result.SuccessValue.Should().BeEquivalentTo("oh no");
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class ElseTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("Error count: 1");
+        result.SuccessValue.Should().BeEquivalentTo("Error count: 1");
     }
 
     [Fact]

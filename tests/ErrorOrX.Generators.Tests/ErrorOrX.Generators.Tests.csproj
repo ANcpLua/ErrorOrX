@@ -26,6 +26,12 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- FprogUnionRulesTests loads the analyzer DLL the build itself runs (Directory.Build.targets). -->
+        <AssemblyMetadata Include="FprogAnalyzersPath"
+                          Value="$(PkgANcpLua_Fprog_Analyzers)/analyzers/dotnet/cs/ANcpLua.Fprog.Analyzers.dll"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\src\ErrorOrX.Generators\ErrorOrX.Generators.csproj"/>
         <ProjectReference Include="..\..\src\ErrorOrX\ErrorOrX.csproj"/>
     </ItemGroup>

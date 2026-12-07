@@ -19,7 +19,7 @@ public class ErrorOrChainingTests
 
         // Assert
         transformed.IsError.Should().BeFalse();
-        transformed.Value.Should().Be("42");
+        transformed.SuccessValue.Should().Be("42");
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class ErrorOrChainingTests
         // Assert
         actionExecuted.Should().BeTrue();
         output.IsError.Should().BeFalse();
-        output.Value.Should().Be(42);
+        output.SuccessValue.Should().Be(42);
     }
 
     [Fact]
@@ -75,12 +75,12 @@ public class ErrorOrChainingTests
         // Arrange
         ErrorOr<int> result = 42;
 
-        // Act - Else returns ErrorOr<TValue>, so extract .Value
+        // Act - Else returns ErrorOr<TValue>, so extract .SuccessValue
         var output = result.Else(static _ => -1);
 
         // Assert
         output.IsError.Should().BeFalse();
-        output.Value.Should().Be(42);
+        output.SuccessValue.Should().Be(42);
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class ErrorOrChainingTests
 
         // Assert
         output.IsError.Should().BeFalse();
-        output.Value.Should().Be(-1);
+        output.SuccessValue.Should().Be(-1);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class ErrorOrChainingTests
 
         // Assert
         output.IsError.Should().BeFalse();
-        output.Value.Should().Be(-1);
+        output.SuccessValue.Should().Be(-1);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class ErrorOrChainingTests
 
         // Assert
         output.IsError.Should().BeFalse();
-        output.Value.Should().Be(42);
+        output.SuccessValue.Should().Be(42);
     }
 
     [Fact]

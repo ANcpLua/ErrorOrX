@@ -1,39 +1,57 @@
+using System.Runtime.CompilerServices;
+
 namespace ErrorOrX.Tests.ErrorOr;
 
+/// <summary>
+///     ErrorOr&lt;TValue&gt; is a C# 15 union, so it implements <see cref="IUnion" />, whose <c>Value</c> is the case
+///     it holds. Until 6.0.0 the type-less view was <c>IErrorOr</c>; 7.0.0 removes it because <see cref="IUnion" />
+///     and the non-generic <see cref="Failure" /> case give the same view of any <c>ErrorOr&lt;TValue&gt;</c>. These
+///     tests keep the scenarios of the former <c>IErrorOr</c> tests and run them through that view.
+/// </summary>
 public class ErrorOrInterfaceTests
 {
     private sealed record TestPerson(string Name, int Age);
 
-    #region IErrorOr Interface - Success State
+    private static IReadOnlyList<Error>? ErrorsOf(IUnion union)
+    {
+        return union.Value switch
+        {
+            Failure failure => failure.Errors,
+            _ => null
+        };
+    }
+
+    #region IUnion - Success State
 
     [Fact]
-    public void AccessingIErrorOrErrors_WhenNoError_ShouldReturnNull()
+    public void UnionValue_WhenNoError_ShouldBeTheSuccessCase()
     {
         // Arrange
         ErrorOr<int> errorOr = 5;
 
         // Act
-        var errors = ((IErrorOr)errorOr).Errors;
+        var value = ((IUnion)errorOr).Value;
 
         // Assert
-        errors.Should().BeNull();
+        value.Should().Be(new Success<int>(5));
+        ErrorsOf(errorOr).Should().BeNull();
     }
 
     [Fact]
-    public void AccessingIErrorOrValue_WhenNoError_ShouldReturnValue()
+    public void SuccessValue_WhenNoError_ShouldReturnValue()
     {
         // Arrange
         ErrorOr<int> errorOr = 5;
 
         // Act
-        var value = errorOr.Value;
+        var value = errorOr.SuccessValue;
 
         // Assert
         value.Should().Be(5);
     }
 
     [Fact]
-    public void AccessingIErrorOrIsError_WhenNoError_ShouldReturnFalse()
+    public void IsError_WhenNoError_ShouldReturnFalse()
     {
         // Arrange
         ErrorOr<string> errorOr = "success";
@@ -47,17 +65,17 @@ public class ErrorOrInterfaceTests
 
     #endregion
 
-    #region IErrorOr Interface - Error State
+    #region IUnion - Error State
 
     [Fact]
-    public void AccessingIErrorOrErrors_WhenIsError_ShouldReturnErrors()
+    public void UnionValue_WhenIsError_ShouldBeTheFailureCaseWithTheError()
     {
         // Arrange
         var error = Error.Validation("Test.Error", "Test error description");
         ErrorOr<int> errorOr = error;
 
         // Act
-        var errors = ((IErrorOr)errorOr).Errors;
+        var errors = ErrorsOf(errorOr);
 
         // Assert
         errors.Should().NotBeNull();
@@ -65,7 +83,7 @@ public class ErrorOrInterfaceTests
     }
 
     [Fact]
-    public void AccessingIErrorOrErrors_WhenIsErrorWithMultipleErrors_ShouldReturnAllErrors()
+    public void UnionValue_WhenIsErrorWithMultipleErrors_ShouldHoldAllErrors()
     {
         // Arrange
         Error[] expectedErrors =
@@ -77,31 +95,31 @@ public class ErrorOrInterfaceTests
         ErrorOr<int> errorOr = expectedErrors;
 
         // Act
-        var errors = ((IErrorOr)errorOr).Errors;
+        var errors = ErrorsOf(errorOr);
 
         // Assert
         errors.Should().NotBeNull();
         errors.Should().HaveCount(3);
-        errors.Should().BeEquivalentTo(expectedErrors);
+        errors.Should().Equal(expectedErrors);
     }
 
     [Fact]
-    public void AccessingIErrorOrValue_WhenIsError_ShouldThrowInvalidOperationException()
+    public void SuccessValue_WhenIsError_ShouldThrowInvalidOperationException()
     {
         // Arrange
         ErrorOr<int> errorOr = Error.Failure();
 
         // Act
-        var act = () => errorOr.Value;
+        var act = () => errorOr.SuccessValue;
 
         // Assert
         act.Should().ThrowExactly<InvalidOperationException>()
             .WithMessage(
-                "The Value property cannot be accessed when errors have been recorded. Check IsError before accessing Value.");
+                "The SuccessValue property cannot be accessed when errors have been recorded. Check IsError before accessing SuccessValue.");
     }
 
     [Fact]
-    public void AccessingIErrorOrIsError_WhenIsError_ShouldReturnTrue()
+    public void IsError_WhenIsError_ShouldReturnTrue()
     {
         // Arrange
         ErrorOr<string> errorOr = Error.NotFound();
@@ -118,48 +136,47 @@ public class ErrorOrInterfaceTests
     #region Interface Polymorphism Tests
 
     [Fact]
-    public void IErrorOrGeneric_ShouldInheritFromIErrorOr()
+    public void ErrorOr_ShouldImplementIUnionAndIEquatable()
     {
         // Arrange
         ErrorOr<int> errorOr = 42;
 
         // Assert
-        errorOr.Should().BeAssignableTo<IErrorOr<int>>();
-        errorOr.Should().BeAssignableTo<IErrorOr>();
+        errorOr.Should().BeAssignableTo<IUnion>();
+        errorOr.Should().BeAssignableTo<IEquatable<ErrorOr<int>>>();
     }
 
     [Fact]
-    public void IErrorOr_WhenUsedPolymorphically_ShouldWorkCorrectly()
+    public void IUnion_WhenUsedPolymorphically_ShouldWorkCorrectly()
     {
         // Arrange
         ErrorOr<int> intErrorOr = 5;
         ErrorOr<string> stringErrorOr = Error.Validation();
-        List<IErrorOr> errorOrList = [intErrorOr, stringErrorOr];
+        List<IUnion> unions = [intErrorOr, stringErrorOr];
 
         // Act & Assert
-        errorOrList[0].IsError.Should().BeFalse();
-        errorOrList[0].Errors.Should().BeNull();
+        ErrorsOf(unions[0]).Should().BeNull();
+        unions[0].Value.Should().Be(new Success<int>(5));
 
-        errorOrList[1].IsError.Should().BeTrue();
-        errorOrList[1].Errors.Should().ContainSingle();
+        ErrorsOf(unions[1]).Should().ContainSingle();
     }
 
     [Fact]
-    public void IErrorOrGeneric_WhenAccessedThroughInterface_ShouldPreserveValue()
+    public void SuccessValue_WhenValueIsARecord_ShouldPreserveValue()
     {
         // Arrange
         var expectedPerson = new TestPerson("John", 30);
         ErrorOr<TestPerson> errorOr = expectedPerson;
 
         // Act
-        var actualPerson = errorOr.Value;
+        var actualPerson = errorOr.SuccessValue;
 
         // Assert
         actualPerson.Should().Be(expectedPerson);
     }
 
     [Fact]
-    public void IErrorOr_WhenCastFromDifferentErrorOrTypes_ShouldMaintainErrorState()
+    public void IUnion_WhenCastFromDifferentErrorOrTypes_ShouldMaintainErrorState()
     {
         // Arrange
         var sharedError = Error.Unauthorized("Auth.Failed", "Authentication failed");
@@ -169,11 +186,9 @@ public class ErrorOrInterfaceTests
         // Assert
         intErrorOr.IsError.Should().BeTrue();
         stringErrorOr.IsError.Should().BeTrue();
-        var intErrors = ((IErrorOr)intErrorOr).Errors!;
-        intErrors[0].Should().Be(sharedError);
-
-        var stringErrors = ((IErrorOr)stringErrorOr).Errors!;
-        stringErrors[0].Should().Be(sharedError);
+        ErrorsOf(intErrorOr)![0].Should().Be(sharedError);
+        ErrorsOf(stringErrorOr)![0].Should().Be(sharedError);
+        ((IUnion)intErrorOr).Value.Should().Be(((IUnion)stringErrorOr).Value);
     }
 
     #endregion
@@ -181,37 +196,37 @@ public class ErrorOrInterfaceTests
     #region Edge Cases
 
     [Fact]
-    public void IErrorOrValue_WhenValueIsReferenceType_ShouldReturnSameReference()
+    public void SuccessValue_WhenValueIsReferenceType_ShouldReturnSameReference()
     {
         // Arrange
         var list = new List<int> { 1, 2, 3 };
         ErrorOr<List<int>> errorOr = list;
 
         // Act
-        var result = errorOr.Value;
+        var result = errorOr.SuccessValue;
 
         // Assert
         result.Should().BeSameAs(list);
     }
 
     [Fact]
-    public void IErrorOrErrors_WhenAccessedMultipleTimes_ShouldReturnConsistentResults()
+    public void UnionErrors_WhenAccessedMultipleTimes_ShouldReturnTheSameList()
     {
         // Arrange
         var error = Error.Conflict();
         ErrorOr<int> errorOr = error;
 
         // Act
-        var errors1 = ((IErrorOr)errorOr).Errors;
-        var errors2 = ((IErrorOr)errorOr).Errors;
+        var errors1 = ErrorsOf(errorOr);
+        var errors2 = ErrorsOf(errorOr);
 
-        // Assert - ImmutableArray boxing may create different instances, but content should be equivalent
-        errors1.Should().BeEquivalentTo(errors2);
+        // Assert - the Failure case holds one immutable list, so every read returns it
+        errors1.Should().BeSameAs(errors2);
         errors1.Should().ContainSingle().Which.Should().Be(error);
     }
 
     [Fact]
-    public void IErrorOr_WhenUsedWithResultTypes_ShouldWorkCorrectly()
+    public void IsError_WhenUsedWithResultTypes_ShouldWorkCorrectly()
     {
         // Arrange
         ErrorOr<Success> successResult = Result.Success;

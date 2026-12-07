@@ -45,7 +45,7 @@ public class FailIfTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(5);
+        result.SuccessValue.Should().Be(5);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public class FailIfTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(5);
+        result.SuccessValue.Should().Be(5);
     }
 
     [Fact]

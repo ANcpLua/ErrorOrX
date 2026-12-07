@@ -112,3 +112,15 @@ dotnet_diagnostic.IDE1006.severity = none # s_ prefix — demo fields use plain 
 # arguments and named arguments from AttributeData, not just check existence.
 [**/ErrorOrX.Generators/Core/ErrorOrEndpointGenerator.Extractor.cs]
 dotnet_diagnostic.AL1201.severity = none
+# ErrorOr.cs declares `union ErrorOr<TValue>(...)`. Roslynator 5.0.1 (the newest on nuget.org,
+# checked 2026-12-07) does not read the type parameters of a C# 15 union declaration, so RCS1263
+# reports the union's own <typeparam name="TValue"> as unknown. Drop this section once a
+# Roslynator release understands union declarations.
+[src/ErrorOrX/ErrorOr.cs]
+dotnet_diagnostic.RCS1263.severity = none
+
+# ErrorOr.DefaultTests.cs creates default(ErrorOr<T>) and new ErrorOr<T>() on purpose to pin how the empty
+# union behaves (members throw; Equals, GetHashCode and ToString do not). FP0404 reports every such expression
+# elsewhere in the repository.
+[tests/ErrorOrX.Tests/ErrorOr/ErrorOr.DefaultTests.cs]
+dotnet_diagnostic.FP0404.severity = none

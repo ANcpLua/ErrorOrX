@@ -169,7 +169,8 @@ public class ResultsUnionTypeBuilderTests : GeneratorTestBase
         result.Diagnostics.Should().BeEmpty();
         var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
         generated.Should().Contain("Ok<global::Todo>");
-        generated.Should().Contain("TypedResults.Ok(result.Value)");
+        generated.Should().Contain("global::ErrorOr.Success<global::Todo> success => ");
+        generated.Should().Contain("TypedResults.Ok(success.Value)");
     }
 
     [Fact]

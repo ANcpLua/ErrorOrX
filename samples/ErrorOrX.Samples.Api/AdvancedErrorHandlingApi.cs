@@ -52,16 +52,14 @@ public static class AdvancedErrorHandlingApi
         ITodoService svc,
         CancellationToken ct)
     {
+        // Railway style: a failure of either lookup skips the rest and comes back unchanged.
         var source = await svc.GetByIdAsync(sourceId, ct);
-        if (source.IsError) return source.Errors.ToArray();
-
-        var target = await svc.GetByIdAsync(targetId, ct);
-        if (target.IsError) return target.Errors.ToArray();
-
-        return await svc.UpdateAsync(
-            targetId,
-            new UpdateTodoRequest(source.Value.Title, target.Value.IsComplete),
-            ct);
+        return await source.ThenAsync(async from =>
+        {
+            var target = await svc.GetByIdAsync(targetId, ct);
+            return await target.ThenAsync(to =>
+                svc.UpdateAsync(targetId, new UpdateTodoRequest(from.Title, to.IsComplete), ct));
+        });
     }
 
     [Post("/api/advanced/todos/batch")]
@@ -79,9 +77,18 @@ public static class AdvancedErrorHandlingApi
         var todos = new List<Todo>();
         foreach (var request in requests)
         {
-            var result = await svc.CreateAsync(request, ct);
-            if (result.IsError) return result.Errors.ToArray();
-            todos.Add(result.Value);
+            // ErrorOr<T> is a union: match its cases. Failure is not generic, so the failure of
+            // an ErrorOr<Todo> is returned as the ErrorOr<List<Todo>> unchanged.
+            switch (await svc.CreateAsync(request, ct))
+            {
+                case Success<Todo>(var todo):
+                    todos.Add(todo);
+                    break;
+                case Failure failure:
+                    return failure;
+                case null:
+                    throw new InvalidOperationException("ITodoService.CreateAsync returned default(ErrorOr<Todo>).");
+            }
         }
 
         return todos;

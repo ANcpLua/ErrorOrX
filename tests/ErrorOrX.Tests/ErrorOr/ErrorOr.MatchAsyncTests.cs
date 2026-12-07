@@ -19,7 +19,7 @@ public class MatchAsyncTests
 
         Task<string> ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return Task.FromResult("Nice");
         }
 
@@ -73,7 +73,7 @@ public class MatchAsyncTests
 
         Task<string> ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
             return Task.FromResult("Nice");
         }
 

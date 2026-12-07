@@ -82,14 +82,18 @@ namespace ErrorOr.Generated
         private static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Invoke_Ep0_Core(HttpContext ctx)
         {
             var result = global::DiagnosticsApi.Echo();
-            if (result.IsError)
+            return result switch
             {
-                if (result.Errors.Count is 0)
-                    throw new global::System.InvalidOperationException(
-                        "ErrorOrX: handler 'global::DiagnosticsApi.Echo' returned an ErrorOr<T> with IsError=true but Errors.Count=0. " +
-                        "This is an invariant violation in the ErrorOr<T> instance — likely a default(ErrorOr<T>) leak or a custom constructor bug. " +
-                        "Fix the handler to return a fully-constructed Error, or use the Error/T implicit converters.");
-                var first = result.Errors[0];
+                global::ErrorOr.Failure failure => Fail(failure),
+                global::ErrorOr.Success<global::ErrorOr.Success> success => Task.FromResult<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>>(global::Microsoft.AspNetCore.Http.TypedResults.Ok()),
+                null => throw new global::System.InvalidOperationException(
+                    "ErrorOrX: handler 'global::DiagnosticsApi.Echo' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
+                    "Return a value, an Error, or a Success<T> or Failure case instead.")
+            };
+
+            static Task<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>> Fail(global::ErrorOr.Failure failure)
+            {
+                var first = failure.Errors[0];
                 var problem = new global::Microsoft.AspNetCore.Mvc.ProblemDetails
                 {
                     Title = first.Code,
@@ -108,8 +112,6 @@ namespace ErrorOr.Generated
                             "or remove the unreachable Error.Type from the handler. Generation-time inference cannot see this code path.");
                 }
             }
-
-            return Task.FromResult<global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok, global::Microsoft.AspNetCore.Http.HttpResults.BadRequest<global::Microsoft.AspNetCore.Mvc.ProblemDetails>, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>>>(global::Microsoft.AspNetCore.Http.TypedResults.Ok());
         }
 
         private static bool TryGetRouteValue(HttpContext ctx, string name, out string? value)

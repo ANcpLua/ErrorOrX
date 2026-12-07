@@ -17,7 +17,7 @@ public class ThenAsyncTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("10");
+        result.SuccessValue.Should().BeEquivalentTo("10");
     }
 
     [Fact]

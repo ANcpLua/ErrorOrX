@@ -12,30 +12,29 @@ namespace ErrorOr.Generators;
 /// </summary>
 public sealed partial class ErrorOrEndpointGenerator
 {
+    /// <summary>
+    ///     Emits the static local function <c>Fail</c> that the failure arm calls for an endpoint whose return type
+    ///     is a <c>Results&lt;...&gt;</c> union: validation errors, ProblemDetails, and a switch over the first error's
+    ///     type whose every label returns or throws. A <c>Failure</c> holds at least one error by construction.
+    /// </summary>
     private static void EmitUnionTypeErrorHandling(
         StringBuilder code,
         in EndpointDescriptor ep,
         in InvokerContext ctx)
     {
-        var handlerFqn = $"{ep.HandlerContainingTypeFqn}.{ep.HandlerMethodName}";
-        code.AppendLine("            if (result.IsError)");
+        var returnType = ctx.NeedsAwait
+            ? ctx.UnionResult.ReturnTypeFqn
+            : $"Task<{ctx.UnionResult.ReturnTypeFqn}>";
+
+        code.AppendLine($"            static {returnType} Fail({WellKnownTypes.Fqn.Failure} failure)");
         code.AppendLine("            {");
-        code.AppendLine("                if (result.Errors.Count is 0)");
-        code.AppendLine("                    throw new global::System.InvalidOperationException(");
-        code.AppendLine($"                        \"ErrorOrX: handler '{handlerFqn}' returned an ErrorOr<T> with IsError=true but Errors.Count=0. \" +");
-        code.AppendLine("                        \"This is an invariant violation in the ErrorOr<T> instance — likely a default(ErrorOr<T>) leak or a custom constructor bug. \" +");
-        code.AppendLine("                        \"Fix the handler to return a fully-constructed Error, or use the Error/T implicit converters.\");");
-        code.AppendLine("                var first = result.Errors[0];");
+        code.AppendLine("                var first = failure.Errors[0];");
 
         EmitValidationHandling(code, in ep, in ctx);
         EmitProblemDetailsBuilding(code);
         EmitErrorTypeSwitch(code, in ep, in ctx);
 
         code.AppendLine("            }");
-        code.AppendLine();
-
-        var successFactory = GetSuccessFactoryWithLocation(in ep, ctx.SuccessInfo);
-        code.AppendLine($"            return {ctx.WrapReturn(successFactory)};");
     }
 
     private static string GetSuccessFactoryWithLocation(in EndpointDescriptor ep, SuccessResponseInfo successInfo)
@@ -46,7 +45,7 @@ public sealed partial class ErrorOrEndpointGenerator
             && ep.LocationIdPropertyName is { Length: > 0 } idProp)
         {
             return
-                $"{WellKnownTypes.Fqn.TypedResults.Created}($\"{{ctx.Request.Path}}/{{result.Value.{idProp}}}\", result.Value)";
+                $"{WellKnownTypes.Fqn.TypedResults.Created}($\"{{ctx.Request.Path}}/{{success.Value.{idProp}}}\", success.Value)";
         }
 
         return successInfo.Factory;
@@ -64,7 +63,7 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine($"                if (first.Type == {WellKnownTypes.Fqn.ErrorType}.Validation)");
         code.AppendLine("                {");
         BindingCodeEmitter.EmitValidationDictBuilder(
-            code, 20, "validationDict", "result.Errors", "e",
+            code, 20, "validationDict", "failure.Errors", "e",
             "e.Code", "e.Description",
             $"e.Type != {WellKnownTypes.Fqn.ErrorType}.Validation");
         code.AppendLine(

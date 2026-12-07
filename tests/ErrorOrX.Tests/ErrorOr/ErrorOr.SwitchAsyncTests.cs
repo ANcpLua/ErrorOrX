@@ -19,7 +19,7 @@ public class SwitchAsyncTests
 
         Task ThenAction(Person person)
         {
-            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.Value));
+            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.SuccessValue));
         }
 
         static Task ElsesAction(IReadOnlyList<Error> _)
@@ -71,7 +71,7 @@ public class SwitchAsyncTests
 
         Task ThenAction(Person person)
         {
-            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.Value));
+            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.SuccessValue));
         }
 
         static Task OnFirstErrorAction(Error _)
@@ -126,7 +126,7 @@ public class SwitchAsyncTests
 
         Task ThenAction(Person person)
         {
-            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.Value));
+            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.SuccessValue));
         }
 
         static Task OnFirstErrorAction(Error _)
@@ -152,7 +152,7 @@ public class SwitchAsyncTests
 
         Task ThenAction(Person person)
         {
-            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.Value));
+            return Task.FromResult(person.Should().BeEquivalentTo(errorOrPerson.SuccessValue));
         }
 
         static Task ElsesAction(IReadOnlyList<Error> _)

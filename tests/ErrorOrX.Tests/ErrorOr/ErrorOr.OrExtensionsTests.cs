@@ -17,7 +17,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(42);
+        result.SuccessValue.Should().Be(42);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public class OrExtensionsTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(person);
+        result.SuccessValue.Should().Be(person);
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public class OrExtensionsTests
 
         // Assert
         found.IsError.Should().BeFalse();
-        found.Value.Name.Should().Be("Alice");
+        found.SuccessValue.Name.Should().Be("Alice");
 
         notFound.IsError.Should().BeTrue();
         notFound.FirstError.Type.Should().Be(ErrorType.NotFound);
@@ -351,7 +351,7 @@ public class OrExtensionsTests
 
         // Assert
         valid.IsError.Should().BeFalse();
-        valid.Value.Should().Be(25);
+        valid.SuccessValue.Should().Be(25);
 
         invalid.IsError.Should().BeTrue();
         invalid.FirstError.Description.Should().Be("Age is required");

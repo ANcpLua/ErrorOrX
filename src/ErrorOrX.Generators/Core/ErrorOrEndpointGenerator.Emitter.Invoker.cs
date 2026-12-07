@@ -111,30 +111,41 @@ public sealed partial class ErrorOrEndpointGenerator
         return (bodyCode, usesBindFail);
     }
 
+    /// <summary>
+    ///     Emits <c>return result switch { ... };</c> over the <c>ErrorOr&lt;TValue&gt;</c> union with one arm per case,
+    ///     <c>Failure</c> and <c>Success&lt;TValue&gt;</c>, and a <c>null</c> arm for the empty
+    ///     <c>default(ErrorOr&lt;TValue&gt;)</c> that throws. The compiler checks the switch expression for
+    ///     completeness (CS8509), so a case added to the union later is reported in the consumer's build.
+    ///     A switch statement that names every case and <c>null</c> is not used: in an optimized build of a non-async
+    ///     method the SDK 11.0.100 compiler emits invalid IL for it (InvalidProgramException, measured 2026-12-07).
+    /// </summary>
     private static void EmitErrorHandling(
         StringBuilder bodyCode,
         in EndpointDescriptor ep,
         in InvokerContext ctx)
     {
-        if (ep.Sse.IsSse)
-        {
-            bodyCode.AppendLine(
-                $"            if (result.IsError) return {ctx.WrapReturn("ToProblem(result.Errors)")};");
-            bodyCode.AppendLine(
-                $"            return {ctx.WrapReturn($"{WellKnownTypes.Fqn.TypedResults.ServerSentEvents}(result.Value)")};");
-        }
-        else if (ctx.UnionResult.CanUseUnion)
-        {
-            EmitUnionTypeErrorHandling(bodyCode, in ep, in ctx);
-        }
-        else
-        {
-            // Use minimal interface (IsError/Errors/Value) instead of convenience Match API
-            var successFactory = GetSuccessFactoryWithLocation(in ep, ctx.SuccessInfo);
-            bodyCode.AppendLine(
-                $"            if (result.IsError) return {ctx.WrapReturn("ToProblem(result.Errors)")};");
-            bodyCode.AppendLine($"            return {ctx.WrapReturn(successFactory)};");
-        }
+        var handlerFqn = $"{ep.HandlerContainingTypeFqn}.{ep.HandlerMethodName}";
+        var successFactory = ep.Sse.IsSse
+            ? $"{WellKnownTypes.Fqn.TypedResults.ServerSentEvents}(success.Value)"
+            : GetSuccessFactoryWithLocation(in ep, ctx.SuccessInfo);
+        var usesFailFunction = !ep.Sse.IsSse && ctx.UnionResult.CanUseUnion;
+        var failureArm = usesFailFunction ? "Fail(failure)" : ctx.WrapReturn("ToProblem(failure.Errors)");
+
+        bodyCode.AppendLine("            return result switch");
+        bodyCode.AppendLine("            {");
+        bodyCode.AppendLine($"                {WellKnownTypes.Fqn.Failure} failure => {failureArm},");
+        bodyCode.AppendLine(
+            $"                {WellKnownTypes.Fqn.SuccessCase}<{ep.SuccessTypeFqn}> success => {ctx.WrapReturn(successFactory)},");
+        bodyCode.AppendLine("                null => throw new global::System.InvalidOperationException(");
+        bodyCode.AppendLine(
+            $"                    \"ErrorOrX: handler '{handlerFqn}' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. \" +");
+        bodyCode.AppendLine("                    \"Return a value, an Error, or a Success<T> or Failure case instead.\")");
+        bodyCode.AppendLine("            };");
+
+        if (!usesFailFunction) return;
+
+        bodyCode.AppendLine();
+        EmitUnionTypeErrorHandling(bodyCode, in ep, in ctx);
     }
 
     private static void EmitWrapperMethod(StringBuilder code, in InvokerContext ctx)

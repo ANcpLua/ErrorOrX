@@ -142,6 +142,12 @@ internal static class WellKnownTypes
         public const string ErrorType = "global::ErrorOr.ErrorType";
         public const string Error = "global::ErrorOr.Error";
 
+        /// <summary>The failure case of the <c>ErrorOr&lt;TValue&gt;</c> union.</summary>
+        public const string Failure = "global::ErrorOr.Failure";
+
+        /// <summary>The success case of the <c>ErrorOr&lt;TValue&gt;</c> union, without its type argument.</summary>
+        public const string SuccessCase = "global::ErrorOr.Success";
+
         public const string ProblemDetails = "global::Microsoft.AspNetCore.Mvc.ProblemDetails";
 
         public const string ProducesResponseTypeMetadata =

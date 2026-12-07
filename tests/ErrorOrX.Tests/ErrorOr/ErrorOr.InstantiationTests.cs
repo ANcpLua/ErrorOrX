@@ -13,7 +13,7 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOrPerson.IsError.Should().BeFalse();
-        errorOrPerson.Value.Should().BeSameAs(value);
+        errorOrPerson.SuccessValue.Should().BeSameAs(value);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOrPerson.IsError.Should().BeFalse();
-        errorOrPerson.Value.Should().BeSameAs(value);
+        errorOrPerson.SuccessValue.Should().BeSameAs(value);
     }
 
     [Fact]
@@ -146,13 +146,13 @@ public class ErrorOrInstantiationTests
         var errorOrPerson = errors.ToErrorOr<Person>();
 
         // Act
-        var act = () => errorOrPerson.Value;
+        var act = () => errorOrPerson.SuccessValue;
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
             .And.Message.Should()
             .Be(
-                "The Value property cannot be accessed when errors have been recorded. Check IsError before accessing Value.");
+                "The SuccessValue property cannot be accessed when errors have been recorded. Check IsError before accessing SuccessValue.");
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.Value.Should().Be(result);
+        errorOr.SuccessValue.Should().Be(result);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOrInt.IsError.Should().BeFalse();
-        errorOrInt.Value.Should().Be(Result);
+        errorOrInt.SuccessValue.Should().Be(Result);
     }
 
     [Fact]
@@ -218,16 +218,16 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOrSuccess.IsError.Should().BeFalse();
-        errorOrSuccess.Value.Should().Be(Result.Success);
+        errorOrSuccess.SuccessValue.Should().Be(Result.Success);
 
         errorOrCreated.IsError.Should().BeFalse();
-        errorOrCreated.Value.Should().Be(Result.Created);
+        errorOrCreated.SuccessValue.Should().Be(Result.Created);
 
         errorOrDeleted.IsError.Should().BeFalse();
-        errorOrDeleted.Value.Should().Be(Result.Deleted);
+        errorOrDeleted.SuccessValue.Should().Be(Result.Deleted);
 
         errorOrUpdated.IsError.Should().BeFalse();
-        errorOrUpdated.Value.Should().Be(Result.Updated);
+        errorOrUpdated.SuccessValue.Should().Be(Result.Updated);
     }
 
     [Fact]
@@ -251,13 +251,13 @@ public class ErrorOrInstantiationTests
         ErrorOr<Person> errorOrPerson = Error.Validation("User.Name", "Name is too short");
 
         // Act
-        var act = () => errorOrPerson.Value;
+        var act = () => errorOrPerson.SuccessValue;
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
             .And.Message.Should()
             .Be(
-                "The Value property cannot be accessed when errors have been recorded. Check IsError before accessing Value.");
+                "The SuccessValue property cannot be accessed when errors have been recorded. Check IsError before accessing SuccessValue.");
     }
 
     [Fact]
@@ -344,74 +344,6 @@ public class ErrorOrInstantiationTests
         // Assert
         errorOrPerson.IsError.Should().BeTrue();
         errorOrPerson.FirstError.Should().Be(errors[0]);
-    }
-
-    [Fact]
-    public void CreateErrorOr_WhenUsingEmptyConstructor_ShouldThrow()
-    {
-        // Act
-        var action = static () => new ErrorOr<int>();
-
-        // Assert
-        action.Should().ThrowExactly<InvalidOperationException>();
-    }
-
-    // default(ErrorOr<T>) is a distinct path from new ErrorOr<T>(): no constructor runs, so the guard
-    // lives in property access (ThrowIfDefault), while ToString/Equals/GetHashCode stay safe by design.
-    [Fact]
-    public void Default_WhenAccessingIsError_ShouldThrowInvalidOperationException()
-    {
-        // Arrange
-        var result = default(ErrorOr<int>);
-
-        // Act
-        var act = () => result.IsError;
-
-        // Assert
-        act.Should().ThrowExactly<InvalidOperationException>()
-            .WithMessage("*Access on default(ErrorOr*) is invalid*");
-    }
-
-    [Fact]
-    public void Default_WhenCallingToString_ShouldNotThrowAndReturnSentinel()
-    {
-        // Arrange
-        var result = default(ErrorOr<int>);
-
-        // Act
-        string? text = null;
-        var act = () => text = result.ToString();
-
-        // Assert
-        act.Should().NotThrow();
-        text.Should().Contain("uninitialized");
-    }
-
-    [Fact]
-    public void Default_WhenComparedWithEquals_ShouldNotThrowAndTreatDefaultsAsEqual()
-    {
-        // Arrange
-        var first = default(ErrorOr<int>);
-        var second = default(ErrorOr<int>);
-        ErrorOr<int> success = 42;
-
-        // Act & Assert
-        first.Equals(second).Should().BeTrue();
-        first.Equals(success).Should().BeFalse();
-    }
-
-    [Fact]
-    public void Default_WhenGettingHashCode_ShouldNotThrowAndReturnZero()
-    {
-        // Arrange
-        var result = default(ErrorOr<int>);
-
-        // Act
-        var act = () => result.GetHashCode();
-
-        // Assert
-        act.Should().NotThrow();
-        result.GetHashCode().Should().Be(0);
     }
 
     [Fact]

@@ -69,7 +69,7 @@ internal static class ResultsUnionTypeBuilder
                 $"{WellKnownTypes.Fqn.HttpResults.Accepted}<{successTypeFqn}>",
                 202,
 HasBody: true,
-                $"{WellKnownTypes.Fqn.TypedResults.Accepted}(string.Empty, result.Value)");
+                $"{WellKnownTypes.Fqn.TypedResults.Accepted}(string.Empty, success.Value)");
         }
 
         // Map marker types to their correct status codes
@@ -105,7 +105,7 @@ HasBody: false,
                 $"{WellKnownTypes.Fqn.HttpResults.Ok}<{successTypeFqn}>",
                 200,
 HasBody: true,
-                $"{WellKnownTypes.Fqn.TypedResults.Ok}(result.Value)")
+                $"{WellKnownTypes.Fqn.TypedResults.Ok}(success.Value)")
         };
     }
 

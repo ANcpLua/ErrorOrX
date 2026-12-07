@@ -114,8 +114,14 @@ namespace ErrorOr.Generated
 
             if (!TryGetRouteValue(ctx, "id", out var p0Raw) || !int.TryParse(p0Raw, out var p0)) return BindFail("id", "has invalid format");
             var result = global::DiagnosticTest.TodoApi.GetById(p0);
-            if (result.IsError) return Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(ToProblem(result.Errors));
-            return Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(global::Microsoft.AspNetCore.Http.TypedResults.Ok(result.Value));
+            return result switch
+            {
+                global::ErrorOr.Failure failure => Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(ToProblem(failure.Errors)),
+                global::ErrorOr.Success<string> success => Task.FromResult<global::Microsoft.AspNetCore.Http.IResult>(global::Microsoft.AspNetCore.Http.TypedResults.Ok(success.Value)),
+                null => throw new global::System.InvalidOperationException(
+                    "ErrorOrX: handler 'global::DiagnosticTest.TodoApi.GetById' returned default(ErrorOr<T>), which holds neither a Success nor a Failure. " +
+                    "Return a value, an Error, or a Success<T> or Failure case instead.")
+            };
         }
 
         private static bool TryGetRouteValue(HttpContext ctx, string name, out string? value)

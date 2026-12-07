@@ -16,7 +16,7 @@ public class ThenTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().BeEquivalentTo("10");
+        result.SuccessValue.Should().BeEquivalentTo("10");
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class ThenTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(5);
+        result.SuccessValue.Should().Be(5);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class ThenTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be("10");
+        result.SuccessValue.Should().Be("10");
     }
 
     [Fact]

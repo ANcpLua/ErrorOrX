@@ -12,7 +12,7 @@ public class ResultTypesTests
 
         // Act & Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.Value.Should().Be(Result.Success);
+        errorOr.SuccessValue.Should().Be(Result.Success);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class ResultTypesTests
 
         // Act & Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.Value.Should().Be(Result.Created);
+        errorOr.SuccessValue.Should().Be(Result.Created);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class ResultTypesTests
 
         // Act & Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.Value.Should().Be(Result.Deleted);
+        errorOr.SuccessValue.Should().Be(Result.Deleted);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class ResultTypesTests
 
         // Act & Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.Value.Should().Be(Result.Updated);
+        errorOr.SuccessValue.Should().Be(Result.Updated);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class ResultTypesTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(Result.Success);
+        result.SuccessValue.Should().Be(Result.Success);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public class ResultTypesTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(Result.Created);
+        result.SuccessValue.Should().Be(Result.Created);
     }
 
     [Fact]

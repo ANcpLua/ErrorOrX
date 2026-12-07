@@ -19,7 +19,7 @@ public class SwitchTests
 
         void ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
         }
 
         static void ElsesAction(IReadOnlyList<Error> _)
@@ -71,7 +71,7 @@ public class SwitchTests
 
         void ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
         }
 
         static void OnFirstErrorAction(Error _)
@@ -124,7 +124,7 @@ public class SwitchTests
 
         void ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
         }
 
         static void OnFirstErrorAction(Error _)
@@ -150,7 +150,7 @@ public class SwitchTests
 
         void ThenAction(Person person)
         {
-            person.Should().BeEquivalentTo(errorOrPerson.Value);
+            person.Should().BeEquivalentTo(errorOrPerson.SuccessValue);
         }
 
         static void ElsesAction(IReadOnlyList<Error> _)

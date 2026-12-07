@@ -1,214 +1,124 @@
-using System.Collections.Immutable;
-
 namespace ErrorOr;
 
 /// <summary>
-///     A discriminated union of errors or a value.
+///     The outcome of an operation: a <see cref="Success{TValue}" /> that holds the value, or a
+///     <see cref="Failure" /> that holds one or more errors.
 /// </summary>
-/// <typeparam name="TValue">The type of the underlying <see cref="Value" />.</typeparam>
-public readonly partial record struct ErrorOr<TValue> : IErrorOr<TValue>
+/// <remarks>
+///     <para>
+///         A C# 15 union. Match it with a <c>switch</c> that names both cases:
+///         <c>result switch { Success&lt;T&gt; success =&gt; ..., Failure failure =&gt; ... }</c>.
+///         The union's <c>Value</c> property is the case it holds; <see cref="SuccessValue" /> is the value
+///         inside the success case.
+///     </para>
+///     <para>
+///         <c>default(ErrorOr&lt;TValue&gt;)</c> holds no case and is a bug: every member throws
+///         <see cref="InvalidOperationException" /> on it, except <see cref="Equals(ErrorOr{TValue})" />,
+///         <see cref="GetHashCode" /> and <see cref="ToString" />, which must not throw.
+///     </para>
+/// </remarks>
+/// <typeparam name="TValue">The type of the value in the success case.</typeparam>
+public readonly partial union ErrorOr<TValue>(Success<TValue>, Failure)
 {
-#pragma warning disable EPS11 // ImmutableArray is correctly handled via IsDefaultOrEmpty checks
-    private readonly ImmutableArray<Error> _errors;
-#pragma warning restore EPS11
-    private readonly TValue? _value = default;
-
     /// <summary>
-    ///     Prevents a default <see cref="ErrorOr" /> struct from being created.
+    ///     Gets a value indicating whether the state is success.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when this method is called.</exception>
-    public ErrorOr()
+    /// <exception cref="InvalidOperationException">Thrown on <c>default(ErrorOr&lt;TValue&gt;)</c>.</exception>
+    public bool IsSuccess => this switch
     {
-        throw new InvalidOperationException(
-            "Default construction of ErrorOr<TValue> is invalid. Please use provided factory methods to instantiate.");
-    }
-
-    private ErrorOr(in Error error)
-    {
-        _errors = [error];
-    }
-
-    internal ErrorOr(IReadOnlyList<Error> errors)
-    {
-        _ = Guard.NotNull(errors);
-
-        if (errors.Count is 0)
-        {
-            throw new ArgumentException(
-                "Cannot create an ErrorOr<TValue> from an empty collection of errors. Provide at least one error.",
-                nameof(errors));
-        }
-
-        _errors = [.. errors];
-    }
-
-    private ErrorOr(TValue value)
-    {
-        _value = Guard.NotNull(value);
-        // Mark as initialized — distinguishes a real success-state ErrorOr from default(ErrorOr<T>).
-        // Without this, default(ErrorOr<T>) silently looks like a success-state value of default(TValue),
-        // and IsSuccess returns true while Value access produces 0/null without warning.
-        _errors = ImmutableArray<Error>.Empty;
-    }
-
-    /// <summary>
-    ///     Gets a value indicating whether the state is success (no errors).
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>. Such instances are not
-    ///     valid — construct via factory methods or implicit conversion from <typeparamref name="TValue"/>
-    ///     or <see cref="Error"/>.
-    /// </exception>
-    [MemberNotNullWhen(false, nameof(_errors))]
-    [MemberNotNullWhen(false, nameof(Errors))]
-    [MemberNotNullWhen(true, nameof(Value))]
-    [MemberNotNullWhen(true, nameof(_value))]
-    public bool IsSuccess
-    {
-        get
-        {
-            ThrowIfDefault();
-            return _errors.Length is 0;
-        }
-    }
-
-    /// <summary>
-    ///     Gets the list of errors.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>, or when no errors are present.
-    /// </exception>
-    public IReadOnlyList<Error> Errors
-    {
-        get
-        {
-            ThrowIfDefault();
-            return _errors.Length > 0
-                ? _errors
-                : throw new InvalidOperationException(
-                    "The Errors property cannot be accessed when no errors have been recorded. Check IsError before accessing Errors.");
-        }
-    }
-
-    /// <summary>
-    ///     Gets the list of errors. If the state is not error, the list will be empty.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>.
-    /// </exception>
-    public IReadOnlyList<Error> ErrorsOrEmpty
-    {
-        get
-        {
-            ThrowIfDefault();
-            return _errors.Length > 0 ? _errors : [];
-        }
-    }
+        Success<TValue> => true,
+        Failure => false,
+        null => throw Uninitialized()
+    };
 
     /// <summary>
     ///     Gets a value indicating whether the state is error.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>.
-    /// </exception>
-    [MemberNotNullWhen(true, nameof(_errors))]
-    [MemberNotNullWhen(true, nameof(Errors))]
-    [MemberNotNullWhen(false, nameof(Value))]
-    [MemberNotNullWhen(false, nameof(_value))]
-    public bool IsError
+    /// <exception cref="InvalidOperationException">Thrown on <c>default(ErrorOr&lt;TValue&gt;)</c>.</exception>
+    public bool IsError => this switch
     {
-        get
-        {
-            ThrowIfDefault();
-            return _errors.Length > 0;
-        }
-    }
-
-    /// <inheritdoc />
-    IReadOnlyList<Error>? IErrorOr.Errors => IsError ? _errors : null;
-
-    /// <inheritdoc />
-    IReadOnlyList<Error> IErrorOr.ErrorsOrEmpty => ErrorsOrEmpty;
+        Success<TValue> => false,
+        Failure => true,
+        null => throw Uninitialized()
+    };
 
     /// <summary>
-    ///     Gets the value.
+    ///     Gets the value of the success case.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>, or when errors are present.
+    ///     Thrown when the state is error, or on <c>default(ErrorOr&lt;TValue&gt;)</c>.
     /// </exception>
-    public TValue Value
+    public TValue SuccessValue => this switch
     {
-        get
-        {
-            ThrowIfDefault();
-            if (_errors.Length > 0)
-            {
-                throw new InvalidOperationException(
-                    "The Value property cannot be accessed when errors have been recorded. Check IsError before accessing Value.");
-            }
-
-            // _value is guaranteed non-null here: the value constructor uses Guard.NotNull, and
-            // ThrowIfDefault above eliminated the only path where _value could be default(TValue?).
-            return _value!;
-        }
-    }
+        Success<TValue> success => success.Value,
+        Failure => throw new InvalidOperationException(
+            "The SuccessValue property cannot be accessed when errors have been recorded. Check IsError before accessing SuccessValue."),
+        null => throw Uninitialized()
+    };
 
     /// <summary>
-    ///     Gets the first error.
+    ///     Gets the errors of the failure case, at least one.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when the instance is <c>default(ErrorOr&lt;TValue&gt;)</c>, or when no errors are present.
+    ///     Thrown when the state is success, or on <c>default(ErrorOr&lt;TValue&gt;)</c>.
     /// </exception>
-    public Error FirstError
+    public IReadOnlyList<Error> Errors => this switch
     {
-        get
-        {
-            ThrowIfDefault();
-            if (_errors.Length is 0)
-            {
-                throw new InvalidOperationException(
-                    "The FirstError property cannot be accessed when no errors have been recorded. Check IsError before accessing FirstError.");
-            }
-
-            return _errors[0];
-        }
-    }
+        Success<TValue> => throw new InvalidOperationException(
+            "The Errors property cannot be accessed when no errors have been recorded. Check IsError before accessing Errors."),
+        Failure failure => failure.Errors,
+        null => throw Uninitialized()
+    };
 
     /// <summary>
-    ///     Returns a string representation of the ErrorOr instance. Safe to call on
-    ///     <c>default(ErrorOr&lt;TValue&gt;)</c> — returns a sentinel string instead of throwing,
-    ///     so debug-time inspection of uninitialized instances is possible.
+    ///     Gets the errors of the failure case, or an empty list in the success case.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown on <c>default(ErrorOr&lt;TValue&gt;)</c>.</exception>
+    public IReadOnlyList<Error> ErrorsOrEmpty => this switch
+    {
+        Success<TValue> => EmptyErrors.Instance,
+        Failure failure => failure.Errors,
+        null => throw Uninitialized()
+    };
+
+    /// <summary>
+    ///     Gets the first error of the failure case.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when the state is success, or on <c>default(ErrorOr&lt;TValue&gt;)</c>.
+    /// </exception>
+    public Error FirstError => this switch
+    {
+        Success<TValue> => throw new InvalidOperationException(
+            "The FirstError property cannot be accessed when no errors have been recorded. Check IsError before accessing FirstError."),
+        Failure failure => failure.Errors[0],
+        null => throw Uninitialized()
+    };
+
+    /// <summary>
+    ///     Returns a string representation of the case. Safe to call on <c>default(ErrorOr&lt;TValue&gt;)</c>,
+    ///     which returns a sentinel string instead of throwing, so debug-time inspection is possible.
     /// </summary>
     public override string ToString()
     {
-        if (_errors.IsDefault)
-            return $"ErrorOr<{typeof(TValue).Name}> {{ uninitialized — default(ErrorOr<TValue>) }}";
-
-        return _errors.Length > 0
-            ? $"ErrorOr {{ IsError = True, FirstError = {_errors[0]} }}"
-            : $"ErrorOr {{ IsError = False, Value = {_value} }}";
+        return this switch
+        {
+            Success<TValue> success => $"ErrorOr {{ IsError = False, Value = {success.Value} }}",
+            Failure failure => $"ErrorOr {{ IsError = True, FirstError = {failure.Errors[0]} }}",
+            null => $"ErrorOr<{typeof(TValue).Name}> {{ uninitialized — default(ErrorOr<TValue>) }}"
+        };
     }
 
     /// <summary>
-    ///     Guards against access on <c>default(ErrorOr&lt;TValue&gt;)</c> — a state where the
-    ///     struct memory is zero-initialized and no constructor ever ran. Distinguished from
-    ///     <see cref="ImmutableArray{T}.Empty"/> via <see cref="ImmutableArray{T}.IsDefault"/>.
-    ///     The value constructor sets <c>_errors</c> to <c>Empty</c> precisely so this guard
-    ///     can distinguish "intentionally success" from "never constructed".
+    ///     The exception every member except equality and <see cref="ToString" /> throws on
+    ///     <c>default(ErrorOr&lt;TValue&gt;)</c>, a value that holds no case.
     /// </summary>
-    /// <exception cref="InvalidOperationException">
-    ///     Thrown when <c>_errors.IsDefault</c> is true (i.e., the instance is
-    ///     <c>default(ErrorOr&lt;TValue&gt;)</c>).
-    /// </exception>
-    private void ThrowIfDefault()
+    private static InvalidOperationException Uninitialized()
     {
-        if (_errors.IsDefault)
-        {
-            throw new InvalidOperationException(
-                $"Access on default(ErrorOr<{typeof(TValue).Name}>) is invalid. " +
-                "An uninitialized ErrorOr<TValue> struct cannot be inspected. " +
-                "Construct via implicit conversion from TValue/Error, or via factory methods. " +
-                "Common cause: a struct field declared without initialization, e.g. `private ErrorOr<int> _result;` — assign before reading.");
-        }
+        return new InvalidOperationException(
+            $"Access on default(ErrorOr<{typeof(TValue).Name}>) is invalid. " +
+            "An uninitialized ErrorOr<TValue> holds neither a Success nor a Failure. " +
+            "Construct via implicit conversion from TValue/Error, from a Success<TValue> or Failure case, or via factory methods. " +
+            "Common cause: a field declared without initialization, e.g. `private ErrorOr<int> _result;` — assign before reading.");
     }
 }

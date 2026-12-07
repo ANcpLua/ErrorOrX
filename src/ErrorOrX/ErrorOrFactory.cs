@@ -35,6 +35,6 @@ public static class ErrorOrFactory
     /// <returns>An instance of <see cref="ErrorOr{TValue}" /> containing the provided list of errors.</returns>
     public static ErrorOr<TValue> From<TValue>(IReadOnlyList<Error> errors)
     {
-        return new ErrorOr<TValue>(errors);
+        return new Failure(errors);
     }
 }

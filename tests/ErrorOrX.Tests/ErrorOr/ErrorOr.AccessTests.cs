@@ -69,7 +69,7 @@ public class ErrorOrAccessTests
         ErrorOr<int> result = Expected;
 
         // Act
-        var actual = result.Value;
+        var actual = result.SuccessValue;
 
         // Assert
         actual.Should().Be(Expected);
@@ -82,7 +82,7 @@ public class ErrorOrAccessTests
         ErrorOr<int> result = Error.Failure("Test.Error", "A test error");
 
         // Act
-        var act = () => result.Value;
+        var act = () => result.SuccessValue;
 
         // Assert
         act.Should().Throw<InvalidOperationException>()
@@ -177,7 +177,7 @@ public class ErrorOrAccessTests
 
         // Assert
         result.IsError.Should().BeFalse();
-        result.Value.Should().Be(Value);
+        result.SuccessValue.Should().Be(Value);
     }
 
     [Fact]
