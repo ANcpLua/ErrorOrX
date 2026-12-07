@@ -3,6 +3,7 @@ namespace ErrorOr;
 /// <summary>
 ///     Error types that map to HTTP status codes.
 /// </summary>
+[Fprog.FunctionalCore]
 public enum ErrorType
 {
     /// <summary>General failure (500 Internal Server Error).</summary>

@@ -5,6 +5,7 @@ namespace ErrorOr;
 /// <summary>
 ///     Represents an error.
 /// </summary>
+[Fprog.FunctionalCore]
 public readonly record struct Error
 {
     private readonly ImmutableSortedDictionary<string, object>? _metadata;
