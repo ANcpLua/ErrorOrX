@@ -4,17 +4,6 @@ also check https://dev.azure.com/dnceng/public/_artifacts/feed/dotnet11/NuGet/do
 
 Source generator converting `ErrorOr<T>` handlers into ASP.NET Core Minimal API endpoints with full Native AOT support.
 
-## Automatic Routing (for Claude)
-
-**Always invoke** `/working-in-erroror` skill when starting work in this repo.
-
-| Task              | Use                                             |
-|-------------------|-------------------------------------------------|
-| Implementation    | Task tool → `erroror-generator-specialist`      |
-| Debugging         | Task tool → `deep-debugger`                     |
-| Before completion | Run `dotnet build` + `dotnet test`, show output |
-| Cross-repo work   | Invoke `/ancplua-ecosystem` first               |
-
 ## Quick Reference
 
 ```bash

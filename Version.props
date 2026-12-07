@@ -1,10 +1,9 @@
 <Project>
     <!-- Centralized semantic version properties -->
     <PropertyGroup>
-        <!-- Major.Minor.Patch — synced manually before each release; CI overrides at pack time
-             via -p:Version=${tag}, so this only affects local `dotnet pack` output. Keep in sync
-             with the latest tag to avoid producing stale-versioned packages locally. -->
-        <VersionPrefix>5.4.3</VersionPrefix>
+        <!-- Major.Minor.Patch of the next release. CI sets -p:Version=${tag} at pack time, and every
+             derived version below follows that value, so this only affects local builds and packs. -->
+        <VersionPrefix>7.0.0</VersionPrefix>
 
         <!-- Pre-release suffix (e.g., -beta1, -ci.123) -->
         <VersionSuffix></VersionSuffix>
@@ -15,7 +14,9 @@
 
         <!-- Derived versions -->
         <PackageVersion>$(Version)</PackageVersion>
-        <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+        <!-- From the effective Version, so a tag's -p:Version reaches the assembly identity too
+             (6.0.0 shipped with AssemblyVersion 5.4.3.0 while it was derived from VersionPrefix). -->
+        <AssemblyVersion>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+').Value).0</AssemblyVersion>
         <FileVersion>$(Version)</FileVersion>
         <InformationalVersion>$(Version)</InformationalVersion>
     </PropertyGroup>
