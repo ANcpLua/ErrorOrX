@@ -1,0 +1,80 @@
+using ANcpLua.Roslyn.Utilities.Testing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
+
+namespace ErrorOrX.Generators.Tests;
+
+/// <summary>
+///     OpenApiTransformers.g.cs compiles only against the Microsoft.AspNetCore.OpenApi package, which the
+///     ASP.NET Core shared framework does not contain. The generator emits it only when that package is referenced,
+///     so a web project without the package still builds.
+/// </summary>
+public sealed class OpenApiTransformerEmissionTests
+{
+    private const string TransformersHintName = "OpenApiTransformers.g.cs";
+
+    // OpenApiTransformerGenerator runs alone here, so the source declares the [Get] marker
+    // that ErrorOrEndpointGenerator injects in a real build.
+    private const string Source = """
+                                  using ErrorOr;
+
+                                  namespace ErrorOr
+                                  {
+                                      [System.AttributeUsage(System.AttributeTargets.Method)]
+                                      public sealed class GetAttribute : System.Attribute
+                                      {
+                                          public GetAttribute(string pattern) => Pattern = pattern;
+                                          public string Pattern { get; }
+                                      }
+                                  }
+
+                                  namespace OpenApiProbe
+                                  {
+                                      public static class TodoApi
+                                      {
+                                          /// <summary>Gets a todo by id.</summary>
+                                          [Get("/todos/{id}")]
+                                          public static ErrorOr<string> GetById(int id) => "todo";
+                                      }
+                                  }
+                                  """;
+
+    private static readonly Type[] s_webWithoutOpenApi =
+    [
+        typeof(HttpContext),
+        typeof(TypedResults),
+        typeof(IEndpointNameMetadata),
+        typeof(IServiceCollection),
+        typeof(Error)
+    ];
+
+    private static readonly Type[] s_webWithOpenApi =
+    [
+        .. s_webWithoutOpenApi,
+        typeof(OpenApiServiceCollectionExtensions),
+        typeof(OpenApiDocument)
+    ];
+
+    [Fact]
+    public async Task Emits_Transformers_When_OpenApi_Package_Is_Referenced()
+    {
+        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithOpenApi);
+        using var result = await Test<OpenApiTransformerGenerator>.Run(Source, TestContext.Current.CancellationToken);
+
+        result.Produces(TransformersHintName).Compiles();
+        result.File(TransformersHintName,
+            static content => content.Should().Contain("public static IServiceCollection AddErrorOrOpenApi("));
+    }
+
+    [Fact]
+    public async Task Emits_Nothing_When_OpenApi_Package_Is_Missing()
+    {
+        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithoutOpenApi);
+        using var result = await Test<OpenApiTransformerGenerator>.Run(Source, TestContext.Current.CancellationToken);
+
+        result.Files.Should().NotContain(static f => f.HintName == TransformersHintName);
+        result.Compiles();
+    }
+}

@@ -103,6 +103,9 @@ internal static class WellKnownTypes
     public const string ApiVersionNeutralAttribute = "Asp.Versioning.ApiVersionNeutralAttribute";
     public const string MapToApiVersionAttribute = "Asp.Versioning.MapToApiVersionAttribute";
 
+    /// <summary>Probe for the Microsoft.AspNetCore.OpenApi package (not in the shared framework).</summary>
+    public const string OpenApiDocumentTransformer = "Microsoft.AspNetCore.OpenApi.IOpenApiDocumentTransformer";
+
     public const string RouteGroupAttribute = "ErrorOr.RouteGroupAttribute";
     public const string EndpointMetadataAttribute = "ErrorOr.EndpointMetadataAttribute";
 

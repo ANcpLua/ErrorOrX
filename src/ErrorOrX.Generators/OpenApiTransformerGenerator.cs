@@ -22,9 +22,22 @@ public sealed partial class OpenApiTransformerGenerator : IIncrementalGenerator
             .WhereNotNull()
             .CollectAsEquatableArray();
 
+        // The emitted transformers and AddErrorOrOpenApi() compile only against the
+        // Microsoft.AspNetCore.OpenApi package, which is not part of the ASP.NET Core shared framework.
+        // Without it, emit nothing instead of a file that breaks the consumer's build.
+        var hasOpenApiPackage = context.CompilationProvider
+            .Select(static (compilation, _) =>
+                compilation.GetTypeByMetadataName(WellKnownTypes.OpenApiDocumentTransformer) is not null);
+
         context.RegisterSourceOutput(
-            endpoints.Combine(typeMetadata),
-            static (spc, data) => Emit(spc, data.Left.AsImmutableArray(), data.Right.AsImmutableArray()));
+            endpoints.Combine(typeMetadata).Combine(hasOpenApiPackage),
+            static (spc, data) =>
+            {
+                var ((endpointInfos, typeInfos), openApiAvailable) = data;
+                if (!openApiAvailable) return;
+
+                Emit(spc, endpointInfos.AsImmutableArray(), typeInfos.AsImmutableArray());
+            });
     }
 
     private static IncrementalValueProvider<EquatableArray<OpenApiEndpointInfo>> CombineHttpMethodProviders(
