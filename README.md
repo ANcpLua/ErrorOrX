@@ -30,11 +30,9 @@ dotnet add package ErrorOrX.Generators
 
 Includes the `ErrorOrX` runtime as a transitive dependency.
 
-**Versions (as of 2026-12-07).** The latest NuGet release, 5.4.3, targets .NET 10 (`net10.0`). This README describes
-`main`, which targets .NET 11 (`net11.0`), needs the .NET 11 SDK and ships with the next release. Until then,
-`dotnet add package ErrorOrX.Generators` installs 5.4.3, and with 5.4.3 the Quick Start below also needs
-`dotnet add package Microsoft.AspNetCore.OpenApi`: 5.4.3 generates its OpenAPI transformers even when that package is
-missing, and the build fails on them.
+**Versions.** 6.0.0 targets .NET 11 (`net11.0`) and needs the .NET 11 SDK. 5.4.3 is the last release for
+.NET 10 (`net10.0`); with 5.4.3 the Quick Start below also needs `dotnet add package Microsoft.AspNetCore.OpenApi`,
+because 5.4.3 generates its OpenAPI transformers even when that package is missing.
 
 ## Quick Start
 
@@ -273,7 +271,7 @@ Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/). Diagnostics-in
 
 ## Packages
 
-| Package               | Target on `main` | Target in 5.4.3 (NuGet) | Description                          |
+| Package               | Target in 6.0.0  | Target in 5.4.3         | Description                          |
 |-----------------------|------------------|-------------------------|--------------------------------------|
 | `ErrorOrX.Generators` | `netstandard2.0` | `netstandard2.0`        | Source generator (pulls in ErrorOrX) |
 | `ErrorOrX`            | `net11.0`        | `net10.0`               | Runtime library (auto-referenced)    |

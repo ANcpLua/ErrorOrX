@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-07
+
+### Breaking
+
+- **Requires .NET 11.** The `ErrorOrX` runtime targets `net11.0` instead of `net10.0`, so consuming projects need the
+  .NET 11 SDK and `net11.0`. .NET 10 projects stay on 5.4.3.
+
 ### Changed
 
 - Move to .NET 11 (`net11.0`, SDK `11.0.100`), `ANcpLua.NET.Sdk` / `ANcpLua.NET.Sdk.Web` `3.4.51` -> `4.0.1`,
