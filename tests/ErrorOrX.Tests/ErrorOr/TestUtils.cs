@@ -20,6 +20,6 @@ public static class Convert
 
     public static Task<ErrorOr<string>> ToStringAsync(int num)
     {
-        return Task.FromResult(ErrorOrFactory.From(num.ToString()));
+        return Task.FromResult(ToString(num));
     }
 }

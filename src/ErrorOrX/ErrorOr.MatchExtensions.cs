@@ -19,8 +19,8 @@ public static partial class ErrorOrExtensions
     public static async Task<TNextValue> Match<TValue, TNextValue>(this Task<ErrorOr<TValue>> errorOr,
         Func<TValue, TNextValue> onValue, Func<IReadOnlyList<Error>, TNextValue> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         var result = await errorOr.ConfigureAwait(false);
 
@@ -46,8 +46,8 @@ public static partial class ErrorOrExtensions
     public static async Task<TNextValue> MatchAsync<TValue, TNextValue>(this Task<ErrorOr<TValue>> errorOr,
         Func<TValue, Task<TNextValue>> onValue, Func<IReadOnlyList<Error>, Task<TNextValue>> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         var result = await errorOr.ConfigureAwait(false);
 
@@ -72,8 +72,8 @@ public static partial class ErrorOrExtensions
     public static async Task<TNextValue> MatchFirst<TValue, TNextValue>(this Task<ErrorOr<TValue>> errorOr,
         Func<TValue, TNextValue> onValue, Func<Error, TNextValue> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         var result = await errorOr.ConfigureAwait(false);
 
@@ -99,8 +99,8 @@ public static partial class ErrorOrExtensions
     public static async Task<TNextValue> MatchFirstAsync<TValue, TNextValue>(this Task<ErrorOr<TValue>> errorOr,
         Func<TValue, Task<TNextValue>> onValue, Func<Error, Task<TNextValue>> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         var result = await errorOr.ConfigureAwait(false);
 

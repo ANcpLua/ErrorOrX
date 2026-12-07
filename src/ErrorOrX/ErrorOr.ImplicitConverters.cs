@@ -26,6 +26,6 @@ public readonly partial union ErrorOr<TValue>
     /// <exception cref="ArgumentException">Thrown when <paramref name="errors" /> is an empty array.</exception>
     public static implicit operator ErrorOr<TValue>(Error[] errors)
     {
-        return new Failure(Guard.NotNull(errors));
+        return new Failure(errors);
     }
 }

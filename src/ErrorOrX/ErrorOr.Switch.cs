@@ -18,8 +18,8 @@ public readonly partial union ErrorOr<TValue>
     /// <param name="onError">The action to execute if the state is an error.</param>
     public void Switch(Action<TValue> onValue, Action<IReadOnlyList<Error>> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         switch (this)
         {
@@ -44,8 +44,8 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>A task representing the asynchronous operation.</returns>
     public async Task SwitchAsync(Func<TValue, Task> onValue, Func<IReadOnlyList<Error>, Task> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         switch (this)
         {
@@ -70,8 +70,8 @@ public readonly partial union ErrorOr<TValue>
     /// <param name="onFirstError">The action to execute with the first error if the state is an error.</param>
     public void SwitchFirst(Action<TValue> onValue, Action<Error> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         switch (this)
         {
@@ -97,8 +97,8 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>A task representing the asynchronous operation.</returns>
     public async Task SwitchFirstAsync(Func<TValue, Task> onValue, Func<Error, Task> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         switch (this)
         {

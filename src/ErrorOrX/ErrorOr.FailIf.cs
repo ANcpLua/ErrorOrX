@@ -15,7 +15,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TValue> FailIf(Func<TValue, bool> onValue, in Error error)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {
@@ -41,8 +41,8 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TValue> FailIf(Func<TValue, bool> onValue, Func<TValue, Error> errorBuilder)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(errorBuilder);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(errorBuilder);
 
         return this switch
         {
@@ -68,8 +68,8 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> FailIfAsync(Func<TValue, bool> onValue, Func<TValue, Task<Error>> errorBuilder)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(errorBuilder);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(errorBuilder);
 
         return this switch
         {
@@ -95,8 +95,8 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> FailIfAsync(Func<TValue, Task<bool>> onValue, Func<TValue, Error> errorBuilder)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(errorBuilder);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(errorBuilder);
 
         return this switch
         {
@@ -119,7 +119,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> FailIfAsync(Func<TValue, Task<bool>> onValue, Error error)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {
@@ -146,8 +146,8 @@ public readonly partial union ErrorOr<TValue>
     public async Task<ErrorOr<TValue>> FailIfAsync(Func<TValue, Task<bool>> onValue,
         Func<TValue, Task<Error>> errorBuilder)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(errorBuilder);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(errorBuilder);
 
         return this switch
         {

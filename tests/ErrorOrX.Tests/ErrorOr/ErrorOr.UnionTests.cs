@@ -69,12 +69,12 @@ public class ErrorOrUnionTests
     }
 
     [Fact]
-    public void FactoryAndToErrorOr_CreateTheSameCasesAsTheConversions()
+    public void ToErrorOr_CreatesTheSameCasesAsTheConversions()
     {
         // Act & Assert
-        ErrorOrFactory.From(3).Should().Be((ErrorOr<int>)3);
-        ErrorOrFactory.From<int>(s_notFound).Should().Be((ErrorOr<int>)s_notFound);
-        ErrorOrFactory.From<int>([s_notFound, s_conflict]).Should().Be((ErrorOr<int>)new[] { s_notFound, s_conflict });
+        3.ToErrorOr().Should().Be((ErrorOr<int>)3);
+        s_notFound.ToErrorOr<int>().Should().Be((ErrorOr<int>)s_notFound);
+        new[] { s_notFound, s_conflict }.ToErrorOr<int>().Should().Be((ErrorOr<int>)new[] { s_notFound, s_conflict });
         new List<Error> { s_notFound }.ToErrorOr<int>().Should().Be((ErrorOr<int>)s_notFound);
     }
 
@@ -114,7 +114,7 @@ public class ErrorOrUnionTests
         // Act - a failure of ErrorOr<int> is returned unchanged as ErrorOr<string>
         ErrorOr<string> rendered = parsed switch
         {
-            Success<int> success => success.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Success<int> success => success.Value.ToString(CultureInfo.InvariantCulture),
             Failure failure => failure,
             null => throw new InvalidOperationException("Uninitialized ErrorOr<int> in test.")
         };

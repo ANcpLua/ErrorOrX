@@ -76,7 +76,7 @@ public readonly partial union ErrorOr<TValue>(Success<TValue>, Failure)
     /// <exception cref="InvalidOperationException">Thrown on <c>default(ErrorOr&lt;TValue&gt;)</c>.</exception>
     public IReadOnlyList<Error> ErrorsOrEmpty => this switch
     {
-        Success<TValue> => EmptyErrors.Instance,
+        Success<TValue> => [],
         Failure failure => failure.Errors,
         null => throw Uninitialized()
     };
@@ -118,7 +118,7 @@ public readonly partial union ErrorOr<TValue>(Success<TValue>, Failure)
         return new InvalidOperationException(
             $"Access on default(ErrorOr<{typeof(TValue).Name}>) is invalid. " +
             "An uninitialized ErrorOr<TValue> holds neither a Success nor a Failure. " +
-            "Construct via implicit conversion from TValue/Error, from a Success<TValue> or Failure case, or via factory methods. " +
+            "Construct via implicit conversion from TValue/Error, from a Success<TValue> or Failure case, or via ToErrorOr. " +
             "Common cause: a field declared without initialization, e.g. `private ErrorOr<int> _result;` — assign before reading.");
     }
 }

@@ -25,12 +25,4 @@ public static partial class ErrorOrExtensions
     {
         return new Failure(errors);
     }
-
-    /// <summary>
-    ///     Creates an <see cref="ErrorOr{TValue}" /> instance with the given <paramref name="errors" />.
-    /// </summary>
-    public static ErrorOr<TValue> ToErrorOr<TValue>(this Error[] errors)
-    {
-        return errors;
-    }
 }

@@ -12,7 +12,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TValue> Else(Func<IReadOnlyList<Error>, Error> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -32,7 +32,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TValue> Else(Func<IReadOnlyList<Error>, IReadOnlyList<Error>> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -67,7 +67,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TValue> Else(Func<IReadOnlyList<Error>, TValue> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -105,7 +105,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> ElseAsync(Func<IReadOnlyList<Error>, Task<TValue>> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -126,7 +126,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> ElseAsync(Func<IReadOnlyList<Error>, Task<Error>> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -147,7 +147,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TValue>> ElseAsync(Func<IReadOnlyList<Error>, Task<IReadOnlyList<Error>>> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -196,7 +196,7 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public ErrorOr<TValue> ElseDo(Action<IReadOnlyList<Error>> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         switch (this)
         {
@@ -219,7 +219,7 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public async Task<ErrorOr<TValue>> ElseDoAsync(Func<IReadOnlyList<Error>, Task> onError)
     {
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onError);
 
         switch (this)
         {

@@ -14,8 +14,8 @@ public readonly partial union ErrorOr<TValue>
     public TNextValue Match<TNextValue>(Func<TValue, TNextValue> onValue,
         Func<IReadOnlyList<Error>, TNextValue> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -35,8 +35,8 @@ public readonly partial union ErrorOr<TValue>
     public Task<TNextValue> MatchAsync<TNextValue>(Func<TValue, Task<TNextValue>> onValue,
         Func<IReadOnlyList<Error>, Task<TNextValue>> onError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onError);
 
         return this switch
         {
@@ -58,8 +58,8 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>The result of the executed function.</returns>
     public TNextValue MatchFirst<TNextValue>(Func<TValue, TNextValue> onValue, Func<Error, TNextValue> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         return this switch
         {
@@ -80,8 +80,8 @@ public readonly partial union ErrorOr<TValue>
     public Task<TNextValue> MatchFirstAsync<TNextValue>(Func<TValue, Task<TNextValue>> onValue,
         Func<Error, Task<TNextValue>> onFirstError)
     {
-        _ = Guard.NotNull(onValue);
-        _ = Guard.NotNull(onFirstError);
+        ArgumentNullException.ThrowIfNull(onValue);
+        ArgumentNullException.ThrowIfNull(onFirstError);
 
         return this switch
         {

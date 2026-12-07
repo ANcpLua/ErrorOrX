@@ -13,7 +13,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TNextValue> Then<TNextValue>(Func<TValue, ErrorOr<TNextValue>> onValue)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {
@@ -30,7 +30,7 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public ErrorOr<TValue> ThenDo(Action<TValue> action)
     {
-        _ = Guard.NotNull(action);
+        ArgumentNullException.ThrowIfNull(action);
 
         switch (this)
         {
@@ -57,7 +57,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public ErrorOr<TNextValue> Then<TNextValue>(Func<TValue, TNextValue> onValue)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {
@@ -79,7 +79,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TNextValue>> ThenAsync<TNextValue>(Func<TValue, Task<ErrorOr<TNextValue>>> onValue)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {
@@ -96,7 +96,7 @@ public readonly partial union ErrorOr<TValue>
     /// <returns>The original <see cref="ErrorOr{TValue}" /> instance.</returns>
     public async Task<ErrorOr<TValue>> ThenDoAsync(Func<TValue, Task> action)
     {
-        _ = Guard.NotNull(action);
+        ArgumentNullException.ThrowIfNull(action);
 
         switch (this)
         {
@@ -124,7 +124,7 @@ public readonly partial union ErrorOr<TValue>
     /// </returns>
     public async Task<ErrorOr<TNextValue>> ThenAsync<TNextValue>(Func<TValue, Task<TNextValue>> onValue)
     {
-        _ = Guard.NotNull(onValue);
+        ArgumentNullException.ThrowIfNull(onValue);
 
         return this switch
         {

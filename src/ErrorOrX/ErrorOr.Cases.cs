@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text;
 
 namespace ErrorOr;
 
@@ -16,7 +15,8 @@ public sealed record Success<TValue>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value" /> is null.</exception>
     public Success(TValue value)
     {
-        Value = Guard.NotNull(value);
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        Value = value;
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed record Failure
     /// <exception cref="ArgumentException">Thrown when <paramref name="errors" /> is empty.</exception>
     public Failure(IReadOnlyList<Error> errors)
     {
-        _ = Guard.NotNull(errors);
+        ArgumentNullException.ThrowIfNull(errors);
 
         if (errors.Count is 0)
         {

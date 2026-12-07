@@ -3,13 +3,13 @@ namespace ErrorOrX.Tests.ErrorOr;
 public class ErrorOrInstantiationTests
 {
     [Fact]
-    public void CreateFromFactory_WhenAccessingValue_ShouldReturnValue()
+    public void CreateFromSuccessCase_WhenAccessingValue_ShouldReturnValue()
     {
         // Arrange
         string[] value = ["value"];
 
         // Act
-        var errorOrPerson = ErrorOrFactory.From(value);
+        ErrorOr<string[]> errorOrPerson = new Success<string[]>(value);
 
         // Assert
         errorOrPerson.IsError.Should().BeFalse();
@@ -17,11 +17,11 @@ public class ErrorOrInstantiationTests
     }
 
     [Fact]
-    public void CreateFromFactory_WhenAccessingErrors_ShouldThrow()
+    public void CreateFromSuccessCase_WhenAccessingErrors_ShouldThrow()
     {
         // Arrange
         string[] value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        ErrorOr<string[]> errorOrPerson = new Success<string[]>(value);
 
         // Act
         var errors = () => errorOrPerson.Errors;
@@ -31,11 +31,11 @@ public class ErrorOrInstantiationTests
     }
 
     [Fact]
-    public void CreateFromFactory_WhenAccessingErrorsOrEmpty_ShouldReturnEmptyList()
+    public void CreateFromSuccessCase_WhenAccessingErrorsOrEmpty_ShouldReturnEmptyList()
     {
         // Arrange
         string[] value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        ErrorOr<string[]> errorOrPerson = new Success<string[]>(value);
 
         // Act
         var errors = errorOrPerson.ErrorsOrEmpty;
@@ -45,11 +45,11 @@ public class ErrorOrInstantiationTests
     }
 
     [Fact]
-    public void CreateFromFactory_WhenAccessingFirstError_ShouldThrow()
+    public void CreateFromSuccessCase_WhenAccessingFirstError_ShouldThrow()
     {
         // Arrange
         string[] value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        ErrorOr<string[]> errorOrPerson = new Success<string[]>(value);
 
         // Act
         var action = () => errorOrPerson.FirstError;
@@ -65,7 +65,7 @@ public class ErrorOrInstantiationTests
         string[] value = ["value"];
 
         // Act
-        var errorOrPerson = ErrorOrFactory.From(value);
+        var errorOrPerson = value.ToErrorOr();
 
         // Assert
         errorOrPerson.IsError.Should().BeFalse();
@@ -77,7 +77,7 @@ public class ErrorOrInstantiationTests
     {
         // Arrange
         string[] value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        var errorOrPerson = value.ToErrorOr();
 
         // Act
         var action = () => errorOrPerson.Errors;
@@ -91,7 +91,7 @@ public class ErrorOrInstantiationTests
     {
         // Arrange
         IEnumerable<string> value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        var errorOrPerson = value.ToErrorOr();
 
         // Act
         var errors = errorOrPerson.ErrorsOrEmpty;
@@ -105,7 +105,7 @@ public class ErrorOrInstantiationTests
     {
         // Arrange
         IEnumerable<string> value = ["value"];
-        var errorOrPerson = ErrorOrFactory.From(value);
+        var errorOrPerson = value.ToErrorOr();
 
         // Act
         var action = () => errorOrPerson.FirstError;

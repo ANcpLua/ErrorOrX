@@ -211,7 +211,7 @@ public static class ErrorOrOrExtensions
         this TValue? value,
         Func<Error> errorFactory) where TValue : class
     {
-        Guard.NotNull(errorFactory);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         return value is not null ? value : errorFactory();
     }
 
@@ -223,7 +223,7 @@ public static class ErrorOrOrExtensions
         this TValue? value,
         Func<Error> errorFactory) where TValue : struct
     {
-        Guard.NotNull(errorFactory);
+        ArgumentNullException.ThrowIfNull(errorFactory);
         return value.HasValue ? value.Value : errorFactory();
     }
 
