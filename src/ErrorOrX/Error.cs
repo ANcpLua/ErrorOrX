@@ -1,4 +1,4 @@
-using System.Collections.Frozen;
+using System.Collections.Immutable;
 
 namespace ErrorOr;
 
@@ -7,14 +7,16 @@ namespace ErrorOr;
 /// </summary>
 public readonly record struct Error
 {
-    private readonly FrozenDictionary<string, object>? _metadata;
+    private readonly ImmutableSortedDictionary<string, object>? _metadata;
 
     private Error(string code, string description, ErrorType type, IReadOnlyDictionary<string, object>? metadata)
     {
         Code = code;
         Description = description;
         Type = type;
-        _metadata = metadata?.ToFrozenDictionary();
+        _metadata = metadata is null
+            ? null
+            : ImmutableSortedDictionary.Create<string, object>(StringComparer.Ordinal).SetItems(metadata);
     }
 
     /// <summary>
@@ -33,9 +35,10 @@ public readonly record struct Error
     public ErrorType Type { get; }
 
     /// <summary>
-    ///     Gets the metadata.
+    ///     Gets the metadata, ordered by key with <see cref="StringComparer.Ordinal" />, so equal errors enumerate
+    ///     their metadata in the same order in every process.
     /// </summary>
-    public IReadOnlyDictionary<string, object>? Metadata => _metadata;
+    public ImmutableSortedDictionary<string, object>? Metadata => _metadata;
 
     /// <inheritdoc />
     public bool Equals(Error other)
@@ -182,9 +185,9 @@ public readonly record struct Error
     }
 
     private static bool CompareMetadata(
-        FrozenDictionary<string, object> metadata,
+        ImmutableSortedDictionary<string, object> metadata,
         // ReSharper disable once SuggestBaseTypeForParameter
-        FrozenDictionary<string, object> otherMetadata)
+        ImmutableSortedDictionary<string, object> otherMetadata)
     {
         if (ReferenceEquals(metadata, otherMetadata)) return true;
 

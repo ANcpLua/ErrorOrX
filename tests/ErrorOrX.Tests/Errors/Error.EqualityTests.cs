@@ -95,4 +95,31 @@ public sealed class ErrorEqualityTests
 
         hashCode1.Should().NotBe(hashCode2);
     }
+
+    // Until 6.0.0 metadata was a FrozenDictionary that enumerated in insertion order, and GetHashCode hashed
+    // the entries in that order: two equal errors whose metadata was added in a different order hashed
+    // differently (measured 2026-12-07: Equals=True, hashes 1764327225 and 657074707), so HashSet<Error> and
+    // dictionary lookups missed equal keys. ANcpLua.Fprog.Analyzers reported the enumeration order (FP0102)
+    // when Error became a functional-core type; metadata is now held in key order.
+    [Fact]
+    public void GetHashCode_WhenEqualMetadataWasAddedInADifferentOrder_ShouldReturnSameHashCode()
+    {
+        var first = Error.Validation("Code", "Description",
+            new Dictionary<string, object> { ["alpha"] = 1, ["beta"] = 2 });
+        var second = Error.Validation("Code", "Description",
+            new Dictionary<string, object> { ["beta"] = 2, ["alpha"] = 1 });
+
+        first.Should().Be(second);
+        first.GetHashCode().Should().Be(second.GetHashCode());
+        new HashSet<Error> { first }.Should().Contain(second);
+    }
+
+    [Fact]
+    public void Metadata_EnumeratesInOrdinalKeyOrder()
+    {
+        var error = Error.Conflict("Code", "Description",
+            new Dictionary<string, object> { ["b"] = 2, ["B"] = 3, ["a"] = 1 });
+
+        error.Metadata!.Keys.Should().Equal("B", "a", "b");
+    }
 }
