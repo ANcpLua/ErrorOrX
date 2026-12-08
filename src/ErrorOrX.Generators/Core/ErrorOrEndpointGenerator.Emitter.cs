@@ -37,7 +37,7 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         foreach (var ep in endpoints)
         {
-            foreach (var p in ep.HandlerParameters.AsImmutableArray())
+            foreach (var p in ep.EnumerateAllParameters())
             {
                 if (p is { RequiresValidation: true, ValidatableProperties.IsDefaultOrEmpty: false })
                     return true;
@@ -153,7 +153,7 @@ public sealed partial class ErrorOrEndpointGenerator
         for (var i = 0; i < endpoints.Length; i++)
             EmitInvoker(code, endpoints[i], i, hasValidatableTypes);
 
-        EmitSupportMethods(code);
+        EmitSupportMethods(code, endpoints.Any(static e => e.HasBodyParam));
         code.AppendLine("    }");
         code.AppendLine("}");
 

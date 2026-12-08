@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ErrorOrX.Integration.Tests;
@@ -79,12 +81,106 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Form_Wrong_ContentType_Returns_415()
+    public async Task Body_PostAsJsonAsync_Chunked_Binds_Required_Dto()
     {
-        using StringContent content = new("not-form", Encoding.UTF8, "application/json");
-        var response = await Client.PostAsync("/parity/form", content, TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.PostAsJsonAsync("/parity/body-json", new TestDto("chunked"), ct);
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<string>(ct);
+        body.Should().Be("chunked");
+    }
+
+    [Fact]
+    public async Task Body_UnknownContentLength_StreamingJson_Binds_Required_And_Optional()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        // Custom HttpContent with Transfer-Encoding: chunked so TestServer sees ContentLength == null
+        // while IHttpRequestBodyDetectionFeature.CanHaveBody is true.
+        using var requiredReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json")
+        {
+            Content = new UnknownLengthJsonContent(new TestDto("streamed-req"))
+        };
+        requiredReq.Headers.TransferEncodingChunked = true;
+        var requiredResp = await Client.SendAsync(requiredReq, ct);
+        requiredResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await requiredResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("streamed-req");
+
+        using var optionalReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json-optional")
+        {
+            Content = new UnknownLengthJsonContent(new TestDto("streamed-opt"))
+        };
+        optionalReq.Headers.TransferEncodingChunked = true;
+        var optionalResp = await Client.SendAsync(optionalReq, ct);
+        optionalResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await optionalResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("streamed-opt");
+    }
+
+    [Fact]
+    public async Task Body_Empty_Returns_400_For_Required_And_200_For_Nullable_And_AllowEmpty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var requiredResp = await Client.PostAsync("/parity/body-json", content: null, ct);
+        requiredResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var optionalEmpty = await Client.PostAsync("/parity/body-json-optional", content: null, ct);
+        optionalEmpty.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await optionalEmpty.Content.ReadFromJsonAsync<string>(ct)).Should().Be("empty");
+
+        var allowEmpty = await Client.PostAsync("/parity/body-allow-empty", content: null, ct);
+        allowEmpty.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await allowEmpty.Content.ReadFromJsonAsync<string>(ct)).Should().Be("allowed-empty");
+    }
+
+    [Fact]
+    public async Task Body_ValueType_Struct_Binds_Correctly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var content = new UnknownLengthJsonContent(new PointStruct(3, 7));
+        var response = await Client.PostAsync("/parity/body-struct", content, ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<string>(ct)).Should().Be("3,7");
+    }
+
+    [Fact]
+    public async Task AsParameters_With_Body_And_Form_Binds_Correctly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        using var bodyContent = new UnknownLengthJsonContent(new TestDto("nested"));
+        var bodyResp = await Client.PostAsync("/parity/as-params-body/ord-1", bodyContent, ct);
+        bodyResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await bodyResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("ord-1:nested");
+
+        using var formContent = new FormUrlEncodedContent([new KeyValuePair<string, string>("Label", "urgent")]);
+        var formResp = await Client.PostAsync("/parity/as-params-form", formContent, ct);
+        formResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await formResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("urgent:1");
+    }
+
+    [Fact]
+    public async Task Form_Accepts_UrlEncoded_And_Multipart_And_Rejects_Json_With_415()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        using StringContent jsonContent = new("not-form", Encoding.UTF8, "application/json");
+        var badResponse = await Client.PostAsync("/parity/form", jsonContent, ct);
+        badResponse.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+
+        using var urlEncoded = new FormUrlEncodedContent([new KeyValuePair<string, string>("name", "alice")]);
+        var urlResp = await Client.PostAsync("/parity/form", urlEncoded, ct);
+        urlResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await urlResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("alice");
+
+        using var multipart = new MultipartFormDataContent();
+        using var namePart = new StringContent("bob");
+        multipart.Add(namePart, "name");
+        var multiResp = await Client.PostAsync("/parity/form", multipart, ct);
+        multiResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await multiResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("bob");
     }
 
     [Fact]
@@ -161,5 +257,27 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         var body = await response.Content.ReadAsStringAsync(ct);
         body.Should().Contain("\"one\"");
         body.Should().Contain("\"two\"");
+    }
+
+    private sealed class UnknownLengthJsonContent : HttpContent
+    {
+        private readonly byte[] _bytes;
+
+        public UnknownLengthJsonContent(object payload)
+        {
+            _bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
+            Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            return stream.WriteAsync(_bytes, 0, _bytes.Length);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = -1;
+            return false;
+        }
     }
 }

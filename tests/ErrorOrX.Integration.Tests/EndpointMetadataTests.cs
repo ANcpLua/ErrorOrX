@@ -38,7 +38,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
     {
         var endpoints = GeneratedEndpoints();
 
-        endpoints.Should().HaveCount(11);
+        endpoints.Should().HaveCount(16);
         foreach (var endpoint in endpoints)
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
@@ -87,6 +87,20 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         // No validation is possible on this endpoint, so a binding failure is BadRequest<ProblemDetails>.
         var query = descriptions.Single(static d => d.RelativePath == "parity/query-required");
         query.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 400 && r.Type == typeof(ProblemDetails));
+
+        // [AsParameters] containing [FromBody] propagates AcceptsMetadata with the unwrapped body type.
+        var asParamsBody = GeneratedEndpoints().Single(static e => e.RoutePattern.RawText == "/parity/as-params-body/{id}");
+        var acceptsBody = asParamsBody.Metadata.GetMetadata<IAcceptsMetadata>();
+        acceptsBody.Should().NotBeNull();
+        acceptsBody!.RequestType.Should().Be(typeof(TestDto));
+        acceptsBody.ContentTypes.Should().Contain("application/json");
+
+        // Plain [FromForm] endpoints accept both multipart/form-data and application/x-www-form-urlencoded.
+        var formEndpoint = GeneratedEndpoints().Single(static e => e.RoutePattern.RawText == "/parity/form");
+        var acceptsForm = formEndpoint.Metadata.GetMetadata<IAcceptsMetadata>();
+        acceptsForm.Should().NotBeNull();
+        acceptsForm!.ContentTypes.Should().Contain("multipart/form-data");
+        acceptsForm.ContentTypes.Should().Contain("application/x-www-form-urlencoded");
     }
 
     [Fact]

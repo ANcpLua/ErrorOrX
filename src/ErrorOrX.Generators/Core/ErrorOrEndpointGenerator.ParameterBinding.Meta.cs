@@ -26,7 +26,7 @@ public sealed partial class ErrorOrEndpointGenerator
     private static ParameterMeta CreateParameterMetaFromProperty(IPropertySymbol property)
     {
         return CreateSymbolMeta(property, property.Type, property.NullableAnnotation,
-            collectValidatableProperties: false,
+            collectValidatableProperties: true,
             hasDefaultValue: false,
             explicitDefaultValue: null);
     }

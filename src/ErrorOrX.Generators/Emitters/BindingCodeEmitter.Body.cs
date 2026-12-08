@@ -11,10 +11,12 @@ internal static partial class BindingCodeEmitter
     private static bool EmitBodyBinding(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
-        // Determine effective behavior: explicit > nullability-based default
+        // Determine effective behavior: explicit > nullability/default-based default
         var effectiveBehavior = param.EmptyBodyBehavior;
         if (effectiveBehavior == EmptyBodyBehavior.Default)
-            effectiveBehavior = param.IsNullable ? EmptyBodyBehavior.Allow : EmptyBodyBehavior.Disallow;
+            effectiveBehavior = param.IsNullable || param.HasDefaultValue
+                ? EmptyBodyBehavior.Allow
+                : EmptyBodyBehavior.Disallow;
 
         return effectiveBehavior switch
         {
@@ -26,11 +28,20 @@ internal static partial class BindingCodeEmitter
     private static bool EmitBodyBindingAllow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
-        // Allow empty bodies - check ContentLength before reading
-        code.AppendLine($"            {param.TypeFqn}? {paramName};");
-        code.AppendLine("            if (ctx.Request.ContentLength is null or 0)");
+        var nonNullFqn = param.TypeFqn.TrimEnd('?');
+        var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
+        var fallback = param.HasDefaultValue && param.DefaultValueLiteral is not null
+            ? param.DefaultValueLiteral
+            : param.IsNonNullableValueType
+                ? $"default({nonNullFqn})"
+                : "default";
+
+        // Allow empty bodies — check ContentLength == 0 or server body-detection feature (never reject chunked/HTTP2
+        // requests where ContentLength is null but CanHaveBody is true, such as HttpClient.PostAsJsonAsync).
+        code.AppendLine($"            {declType} {paramName};");
+        code.AppendLine("            if (HasEmptyRequestBody(ctx))");
         code.AppendLine("            {");
-        code.AppendLine($"                {paramName} = default;");
+        code.AppendLine($"                {paramName} = {fallback};");
         code.AppendLine("            }");
         code.AppendLine("            else");
         code.AppendLine("            {");
@@ -38,7 +49,7 @@ internal static partial class BindingCodeEmitter
         code.AppendLine("                try");
         code.AppendLine("                {");
         code.AppendLine(
-            $"                    {paramName} = await ctx.Request.ReadFromJsonAsync<{param.TypeFqn}>(cancellationToken: ctx.RequestAborted);");
+            $"                    {paramName} = await ctx.Request.ReadFromJsonAsync<{nonNullFqn}>(cancellationToken: ctx.RequestAborted);");
         code.AppendLine("                }");
         code.AppendLine($"                catch ({WellKnownTypes.Fqn.JsonException})");
         code.AppendLine("                {");
@@ -52,14 +63,18 @@ internal static partial class BindingCodeEmitter
     private static bool EmitBodyBindingDisallow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
-        // Disallow empty bodies - reject with 400 if empty
-        code.AppendLine($"            if (ctx.Request.ContentLength is null or 0) {{ await {bindFailFn}(\"{param.Name}\", \"is required\").ExecuteAsync(ctx); return; }}");
+        var nonNullFqn = param.TypeFqn.TrimEnd('?');
+        var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
+
+        // Disallow empty bodies — reject with 400 when empty, while allowing chunked/HTTP2 bodies where
+        // ContentLength is null and IHttpRequestBodyDetectionFeature.CanHaveBody is true.
+        code.AppendLine($"            if (HasEmptyRequestBody(ctx)) {{ await {bindFailFn}(\"{param.Name}\", \"is required\").ExecuteAsync(ctx); return; }}");
         code.AppendLine("            if (!ctx.Request.HasJsonContentType()) { await BindFail415().ExecuteAsync(ctx); return; }");
-        code.AppendLine($"            {param.TypeFqn}? {paramName};");
+        code.AppendLine($"            {declType} {paramName};");
         code.AppendLine("            try");
         code.AppendLine("            {");
         code.AppendLine(
-            $"                {paramName} = await ctx.Request.ReadFromJsonAsync<{param.TypeFqn}>(cancellationToken: ctx.RequestAborted);");
+            $"                {paramName} = await ctx.Request.ReadFromJsonAsync<{nonNullFqn}>(cancellationToken: ctx.RequestAborted);");
         code.AppendLine("            }");
         code.AppendLine($"            catch ({WellKnownTypes.Fqn.JsonException})");
         code.AppendLine("            {");

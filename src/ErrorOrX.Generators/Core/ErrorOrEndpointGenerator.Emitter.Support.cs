@@ -4,7 +4,7 @@ namespace ErrorOr.Generators;
 
 public sealed partial class ErrorOrEndpointGenerator
 {
-    private static void EmitSupportMethods(StringBuilder code)
+    private static void EmitSupportMethods(StringBuilder code, bool hasBodyParam)
     {
         code.AppendLine(
             "        private static bool TryGetRouteValue(HttpContext ctx, string name, out string? value)");
@@ -22,6 +22,20 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine("            value = raw.ToString(); return value is not null;");
         code.AppendLine("        }");
         code.AppendLine();
+        if (hasBodyParam)
+        {
+            code.AppendLine(
+                "        private static bool HasEmptyRequestBody(HttpContext ctx)");
+            code.AppendLine("        {");
+            code.AppendLine(
+                "            if (ctx.Request.ContentLength is 0) return true;");
+            code.AppendLine(
+                "            if (ctx.Request.ContentLength is not null) return false;");
+            code.AppendLine(
+                "            return ctx.Features.Get<global::Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true;");
+            code.AppendLine("        }");
+            code.AppendLine();
+        }
         code.AppendLine(
             $"        private static {WellKnownTypes.Fqn.Result} ToProblem({WellKnownTypes.Fqn.ReadOnlyList}<{WellKnownTypes.Fqn.Error}> errors)");
         code.AppendLine("        {");
@@ -77,10 +91,10 @@ public sealed partial class ErrorOrEndpointGenerator
         var types = new HashSet<string>(StringComparer.Ordinal);
         foreach (var ep in endpoints)
         {
-            foreach (var p in ep.HandlerParameters)
+            foreach (var p in ep.EnumerateAllParameters())
             {
                 if (p.Source == ParameterSource.Body)
-                    types.Add(p.TypeFqn);
+                    types.Add(p.TypeFqn.TrimEnd('?'));
             }
 
             if (ep.Sse is { IsSse: true, SseItemTypeFqn: not null })

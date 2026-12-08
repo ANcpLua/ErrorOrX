@@ -106,7 +106,7 @@ namespace ErrorOr.Generated
             static global::Microsoft.AspNetCore.Http.HttpResults.Results<global::Microsoft.AspNetCore.Http.HttpResults.Ok<string>, global::Microsoft.AspNetCore.Http.HttpResults.ValidationProblem, global::Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult, global::Microsoft.AspNetCore.Http.HttpResults.InternalServerError<global::Microsoft.AspNetCore.Mvc.ProblemDetails>> BindFail415()
                 => global::Microsoft.AspNetCore.Http.TypedResults.StatusCode(415);
 
-            if (ctx.Request.ContentLength is null or 0) { await BindFail("request", "is required").ExecuteAsync(ctx); return; }
+            if (HasEmptyRequestBody(ctx)) { await BindFail("request", "is required").ExecuteAsync(ctx); return; }
             if (!ctx.Request.HasJsonContentType()) { await BindFail415().ExecuteAsync(ctx); return; }
             global::DiagnosticTest.CreateTodoRequest? p0;
             try
@@ -187,6 +187,13 @@ namespace ErrorOr.Generated
         {
             if (!ctx.Request.Query.TryGetValue(name, out var raw) || raw.Count is 0) { value = null; return false; }
             value = raw.ToString(); return value is not null;
+        }
+
+        private static bool HasEmptyRequestBody(HttpContext ctx)
+        {
+            if (ctx.Request.ContentLength is 0) return true;
+            if (ctx.Request.ContentLength is not null) return false;
+            return ctx.Features.Get<global::Microsoft.AspNetCore.Http.Features.IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true;
         }
 
         private static global::Microsoft.AspNetCore.Http.IResult ToProblem(global::System.Collections.Generic.IReadOnlyList<global::ErrorOr.Error> errors)

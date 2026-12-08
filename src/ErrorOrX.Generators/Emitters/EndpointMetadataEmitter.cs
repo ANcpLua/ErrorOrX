@@ -44,7 +44,7 @@ internal static class EndpointMetadataEmitter
     /// </summary>
     private static void EmitAcceptsMetadata(StringBuilder code, in EndpointDescriptor ep, string indent)
     {
-        var bodyParam = ep.HandlerParameters.AsImmutableArray()
+        var bodyParam = ep.EnumerateAllParameters()
             .FirstOrDefault(static p => p.Source == ParameterSource.Body);
 
         // Append form (not interpolation) so the emitted `new[] { "..." }` braces stay literal
@@ -54,13 +54,23 @@ internal static class EndpointMetadataEmitter
                 .Append(".WithMetadata(new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new[] { \"")
                 .Append(WellKnownTypes.Constants.ContentTypeJson)
                 .Append("\" }, typeof(")
-                .Append(bodyParam.TypeFqn)
+                .Append(bodyParam.TypeFqn.TrimEnd('?'))
                 .AppendLine(")))");
         else if (ep.HasFormParams)
+        {
             code.Append(indent)
                 .Append(".WithMetadata(new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new[] { \"")
                 .Append(WellKnownTypes.Constants.ContentTypeFormData)
-                .AppendLine("\" }, typeof(object)))");
+                .Append('"');
+            if (!ep.HasFormFileParams)
+            {
+                code.Append(", \"")
+                    .Append(WellKnownTypes.Constants.ContentTypeFormUrlEncoded)
+                    .Append('"');
+            }
+
+            code.AppendLine(" }, typeof(object)))");
+        }
     }
 
     /// <summary>

@@ -31,7 +31,7 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         if (!aotValidation) return false;
 
-        foreach (var p in ep.HandlerParameters.AsImmutableArray())
+        foreach (var p in ep.EnumerateAllParameters())
             if (p is { RequiresValidation: true, ValidatableProperties.IsDefaultOrEmpty: false })
                 return true;
 
@@ -73,26 +73,19 @@ public sealed partial class ErrorOrEndpointGenerator
         if (ctx.HasFormBinding) EmitFormContentTypeGuard(bodyCode);
 
         var args = new StringBuilder();
-        var bclValidationParams = new List<(int Index, string ParamName)>();
+        var bclValidationParams = new List<(string ParamName, bool IsNullable)>();
         var aotValidationParams = new List<(string ParamName, string TypeFqn)>();
         for (var i = 0; i < ep.HandlerParameters.Length; i++)
         {
             var param = ep.HandlerParameters[i];
-            usesBindFail |= BindingCodeEmitter.EmitParameterBinding(bodyCode, in param, $"p{i}", "BindFail",
+            var paramVar = $"p{i}";
+            usesBindFail |= BindingCodeEmitter.EmitParameterBinding(bodyCode, in param, paramVar, "BindFail",
                 ctx.NeedsAwait);
             if (i > 0) args.Append(", ");
 
-            args.Append(BindingCodeEmitter.BuildArgumentExpression(in param, $"p{i}"));
+            args.Append(BindingCodeEmitter.BuildArgumentExpression(in param, paramVar));
 
-            if (!param.RequiresValidation) continue;
-
-            // AOT-safe path when the consumer references Microsoft.Extensions.Validation AND a
-            // source-generated ValidatableTypeInfo exists for this type (validatable properties).
-            // Otherwise fall back to reflection-based Validator.TryValidateObject (EOE034 territory).
-            if (aotValidation && !param.ValidatableProperties.IsDefaultOrEmpty)
-                aotValidationParams.Add(($"p{i}", param.TypeFqn));
-            else
-                bclValidationParams.Add((i, $"p{i}"));
+            CollectValidationTargets(in param, paramVar, aotValidation, bclValidationParams, aotValidationParams);
         }
 
         if (bclValidationParams.Count > 0)
@@ -175,22 +168,60 @@ public sealed partial class ErrorOrEndpointGenerator
         code.AppendLine();
     }
 
+    private static void CollectValidationTargets(
+        in EndpointParameter param,
+        string varName,
+        bool aotValidation,
+        List<(string ParamName, bool IsNullable)> bclValidationParams,
+        List<(string ParamName, string TypeFqn)> aotValidationParams)
+    {
+        if (param.RequiresValidation)
+        {
+            // AOT-safe path when the consumer references Microsoft.Extensions.Validation AND a
+            // source-generated ValidatableTypeInfo exists for this type (validatable properties).
+            // Otherwise fall back to reflection-based Validator.TryValidateObject (EOE034 territory).
+            if (aotValidation && !param.ValidatableProperties.IsDefaultOrEmpty)
+                aotValidationParams.Add((varName, param.TypeFqn.TrimEnd('?')));
+            else
+                bclValidationParams.Add((varName, param.IsNullable));
+        }
+
+        if (param.Source != ParameterSource.AsParameters) return;
+
+        for (var i = 0; i < param.Children.Length; i++)
+        {
+            var child = param.Children[i];
+            CollectValidationTargets(in child, $"{varName}_c{i}", aotValidation, bclValidationParams,
+                aotValidationParams);
+        }
+
+        if (param.InitProperties.IsDefaultOrEmpty) return;
+
+        for (var i = 0; i < param.InitProperties.Length; i++)
+        {
+            var prop = param.InitProperties[i];
+            CollectValidationTargets(in prop, $"{varName}_p{i}", aotValidation, bclValidationParams,
+                aotValidationParams);
+        }
+    }
+
     /// <summary>
     ///     Emits BCL validation calls for parameters that have ValidationAttribute or implement IValidatableObject.
     ///     Uses System.ComponentModel.DataAnnotations.Validator.TryValidateObject for validation.
     /// </summary>
-    private static void EmitBclValidation(StringBuilder code, List<(int Index, string ParamName)> validationParams,
+    private static void EmitBclValidation(StringBuilder code, List<(string ParamName, bool IsNullable)> validationParams,
         string resultTypeFqn, bool isAsync)
     {
         code.AppendLine();
         code.AppendLine("            // BCL Validation");
 
-        foreach (var (_, paramName) in validationParams)
+        foreach (var (paramName, isNullable) in validationParams)
         {
+            var guardPrefix = isNullable ? $"{paramName} is not null && " : "";
             code.AppendLine(
                 $"            var {paramName}ValidationResults = new {WellKnownTypes.Fqn.List}<{WellKnownTypes.Fqn.ValidationResult}>();");
             code.AppendLine(
-                $"            if (!{WellKnownTypes.Fqn.Validator}.TryValidateObject({paramName}!, new {WellKnownTypes.Fqn.ValidationContext}({paramName}!), {paramName}ValidationResults, validateAllProperties: true))");
+                $"            if ({guardPrefix}!{WellKnownTypes.Fqn.Validator}.TryValidateObject({paramName}!, new {WellKnownTypes.Fqn.ValidationContext}({paramName}!), {paramName}ValidationResults, validateAllProperties: true))");
             code.AppendLine("            {");
             BindingCodeEmitter.EmitValidationDictBuilder(
                 code, 16, "validationDict", $"{paramName}ValidationResults", "vr",

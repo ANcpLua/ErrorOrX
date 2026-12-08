@@ -56,12 +56,13 @@ internal static class ValidationResolverEmitter
 
         foreach (var ep in endpoints)
         {
-            foreach (var param in ep.HandlerParameters.AsImmutableArray())
+            foreach (var param in ep.EnumerateAllParameters())
             {
                 if (!param.RequiresValidation || param.ValidatableProperties.IsDefaultOrEmpty) continue;
 
-                if (seen.Add(param.TypeFqn))
-                    types.Add(new ValidatableTypeDescriptor(param.TypeFqn, param.ValidatableProperties));
+                var nonNullFqn = param.TypeFqn.TrimEnd('?');
+                if (seen.Add(nonNullFqn))
+                    types.Add(new ValidatableTypeDescriptor(nonNullFqn, param.ValidatableProperties));
             }
         }
 

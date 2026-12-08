@@ -64,15 +64,78 @@ internal readonly record struct EndpointDescriptor(
     public string HttpMethod => CustomHttpMethod ?? HttpVerb.ToHttpString();
 
     /// <summary>
+    ///     Enumerates all top-level handler parameters and recursively yields any nested
+    ///     <c>[AsParameters]</c> / form-DTO constructor children and init properties.
+    /// </summary>
+    public IEnumerable<EndpointParameter> EnumerateAllParameters()
+    {
+        return EnumerateRecursive(HandlerParameters);
+
+        static IEnumerable<EndpointParameter> EnumerateRecursive(EquatableArray<EndpointParameter> parameters)
+        {
+            foreach (var p in parameters.AsImmutableArray())
+            {
+                yield return p;
+
+                if (!p.Children.IsDefaultOrEmpty)
+                {
+                    foreach (var child in EnumerateRecursive(p.Children))
+                        yield return child;
+                }
+
+                if (!p.InitProperties.IsDefaultOrEmpty)
+                {
+                    foreach (var prop in EnumerateRecursive(p.InitProperties))
+                        yield return prop;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Returns true if any parameter (including nested <c>[AsParameters]</c> members) is bound from the JSON body.
+    /// </summary>
+    public bool HasBodyParam
+    {
+        get
+        {
+            foreach (var p in EnumerateAllParameters())
+            {
+                if (p.Source == ParameterSource.Body)
+                    return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     ///     Returns true if any parameter is bound from form-related sources.
     /// </summary>
     public bool HasFormParams
     {
         get
         {
-            foreach (var p in HandlerParameters.AsImmutableArray())
+            foreach (var p in EnumerateAllParameters())
             {
                 if (p.Source.IsFormRelated())
+                    return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Returns true if any parameter is an uploaded file (<c>IFormFile</c> / <c>IFormFileCollection</c>).
+    /// </summary>
+    public bool HasFormFileParams
+    {
+        get
+        {
+            foreach (var p in EnumerateAllParameters())
+            {
+                if (p.Source is ParameterSource.FormFile or ParameterSource.FormFiles)
                     return true;
             }
 
@@ -88,7 +151,7 @@ internal readonly record struct EndpointDescriptor(
     {
         get
         {
-            foreach (var p in HandlerParameters.AsImmutableArray())
+            foreach (var p in EnumerateAllParameters())
             {
                 if (p.Source == ParameterSource.Body || p.Source.IsFormRelated())
                     return true;
@@ -105,7 +168,7 @@ internal readonly record struct EndpointDescriptor(
     {
         get
         {
-            foreach (var p in HandlerParameters.AsImmutableArray())
+            foreach (var p in EnumerateAllParameters())
             {
                 if (p.CustomBinding is CustomBindingMethod.BindAsync or CustomBindingMethod.BindAsyncWithParam)
                     return true;
@@ -122,7 +185,7 @@ internal readonly record struct EndpointDescriptor(
     {
         get
         {
-            foreach (var p in HandlerParameters.AsImmutableArray())
+            foreach (var p in EnumerateAllParameters())
             {
                 if (p.RequiresValidation)
                     return true;

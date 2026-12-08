@@ -22,10 +22,13 @@ public sealed partial class ErrorOrEndpointGenerator
 
         foreach (var ep in endpoints)
         {
-            foreach (var param in ep.HandlerParameters)
+            foreach (var param in ep.EnumerateAllParameters())
             {
-                if (param.Source == ParameterSource.Body && !bodyTypes.ContainsKey(param.TypeFqn))
-                    bodyTypes[param.TypeFqn] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
+                if (param.Source != ParameterSource.Body) continue;
+
+                var bodyTypeFqn = param.TypeFqn.TrimEnd('?');
+                if (!bodyTypes.ContainsKey(bodyTypeFqn))
+                    bodyTypes[bodyTypeFqn] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
             }
 
             if (!string.IsNullOrEmpty(ep.SuccessTypeFqn))

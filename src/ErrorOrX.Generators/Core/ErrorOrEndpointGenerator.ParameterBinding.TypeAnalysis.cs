@@ -26,6 +26,35 @@ public sealed partial class ErrorOrEndpointGenerator
 
     private static EmptyBodyBehavior DetectEmptyBodyBehavior(ISymbol parameter)
     {
+        foreach (var attr in parameter.GetAttributes())
+        {
+            if (!ErrorOrContext.MatchesType(attr.AttributeClass, WellKnownTypes.FromBodyAttribute))
+                continue;
+
+            foreach (var namedArg in attr.NamedArguments)
+            {
+                if (namedArg.Key != "EmptyBodyBehavior" || namedArg.Value.Value is null ||
+                    namedArg.Value.Type is not INamedTypeSymbol enumType)
+                {
+                    continue;
+                }
+
+                foreach (var member in enumType.GetMembers())
+                {
+                    if (member is IFieldSymbol { HasConstantValue: true } field &&
+                        Equals(field.ConstantValue, namedArg.Value.Value))
+                    {
+                        return field.Name switch
+                        {
+                            "Allow" => EmptyBodyBehavior.Allow,
+                            "Disallow" => EmptyBodyBehavior.Disallow,
+                            _ => EmptyBodyBehavior.Default
+                        };
+                    }
+                }
+            }
+        }
+
         return parameter.HasAttributeByShortName("AllowEmptyBody")
             ? EmptyBodyBehavior.Allow
             : EmptyBodyBehavior.Default;

@@ -246,6 +246,7 @@ internal static class WellKnownTypes
         public const string ContentTypeJson = "application/json";
         public const string ContentTypeProblemJson = "application/problem+json";
         public const string ContentTypeFormData = "multipart/form-data";
+        public const string ContentTypeFormUrlEncoded = "application/x-www-form-urlencoded";
         public const string HttpStatusesBaseUrl = "https://httpstatuses.io/";
     }
 }

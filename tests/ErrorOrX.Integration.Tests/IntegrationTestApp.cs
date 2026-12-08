@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ErrorOrX.Integration.Tests;
 
@@ -53,6 +54,37 @@ public static class TestEndpoints
     public static ErrorOr<string> BodyJson(TestDto dto)
     {
         return dto.Name;
+    }
+
+    [Post("/parity/body-json-optional")]
+    public static ErrorOr<string> BodyJsonOptional(TestDto? dto)
+    {
+        return dto?.Name ?? "empty";
+    }
+
+    [Post("/parity/body-struct")]
+    public static ErrorOr<string> BodyStruct([FromBody] PointStruct point)
+    {
+        return $"{point.X},{point.Y}";
+    }
+
+    [Post("/parity/body-allow-empty")]
+    public static ErrorOr<string> BodyAllowEmpty(
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TestDto dto)
+    {
+        return dto?.Name ?? "allowed-empty";
+    }
+
+    [Post("/parity/as-params-body/{id}")]
+    public static ErrorOr<string> AsParamsWithBody([AsParameters] AsParamsBodyRequest req)
+    {
+        return $"{req.Id}:{req.Body.Name}";
+    }
+
+    [Post("/parity/as-params-form")]
+    public static ErrorOr<string> AsParamsWithForm([AsParameters] AsParamsFormRequest req)
+    {
+        return $"{req.Label}:{req.Count}";
     }
 
     [Get("/parity/query-int")]
@@ -136,3 +168,9 @@ public static class TestEndpoints
 }
 
 public record TestDto(string Name);
+
+public readonly record struct PointStruct(int X, int Y);
+
+public sealed record AsParamsBodyRequest(string Id, [FromBody] TestDto Body);
+
+public sealed record AsParamsFormRequest([FromForm] string Label, [FromForm] int Count = 1);

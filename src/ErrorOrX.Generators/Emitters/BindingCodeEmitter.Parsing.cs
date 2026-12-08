@@ -21,7 +21,7 @@ internal static partial class BindingCodeEmitter
         var source = param.Source;
 
         if (source == ParameterSource.Body && !param.IsNullable)
-            return paramName + "!";
+            return param.IsNonNullableValueType ? paramName + ".Value" : paramName + "!";
 
         if (source == ParameterSource.Route && param is { IsNullable: false, IsNonNullableValueType: false })
             return paramName + "!";
