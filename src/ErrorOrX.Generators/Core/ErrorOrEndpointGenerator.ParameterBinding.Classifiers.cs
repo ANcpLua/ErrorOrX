@@ -141,6 +141,12 @@ public sealed partial class ErrorOrEndpointGenerator
         if (meta.RouteKind is not null || meta is { IsCollection: true, CollectionItemPrimitiveKind: not null })
             return ParameterSuccess(in meta, ParameterSource.Form, formName: meta.BoundName);
 
+        if (meta.CustomBinding is CustomBindingMethod.TryParse or CustomBindingMethod.TryParseWithFormat)
+        {
+            return ParameterSuccess(in meta, ParameterSource.Form, formName: meta.BoundName,
+                customBinding: meta.CustomBinding);
+        }
+
         // Complex DTO - let BCL handle form binding
         return ClassifyFormDtoParameter(in meta, type);
     }
@@ -193,8 +199,11 @@ public sealed partial class ErrorOrEndpointGenerator
                 childMeta.IsCollection,
                 childMeta.CollectionItemTypeFqn,
                 default,
+                childMeta.CustomBinding,
                 HasDefaultValue: childMeta.HasDefaultValue,
-                DefaultValueLiteral: childMeta.DefaultValueLiteral));
+                DefaultValueLiteral: childMeta.DefaultValueLiteral,
+                IsEnum: childMeta.IsEnum,
+                IsCollectionItemEnum: childMeta.IsCollectionItemEnum));
         }
 
         return new ParameterClassificationResult(IsError: false, new EndpointParameter(

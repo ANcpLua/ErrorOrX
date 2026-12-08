@@ -148,4 +148,129 @@ public class ParameterBindingExplicitAttributeTests : GeneratorTestBase
         var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
         generated.Should().Contain("ctx.Request.Headers.TryGetValue(\"X-Api-Key\"");
     }
+
+    [Fact]
+    public async Task Nullable_Services_And_KeyedServices_Use_GetService_And_Format_Keys()
+    {
+        const string Source = """
+                              using ErrorOr;
+                              using Microsoft.Extensions.DependencyInjection;
+
+                              public enum CacheTier { Primary, Secondary }
+                              public interface ICache { string Get(string key); }
+                              public sealed class MarkerKey;
+
+                              public static class Api
+                              {
+                                  [Get("/cached")]
+                                  public static ErrorOr<string> Handler(
+                                      ICache? optional,
+                                      [FromKeyedServices(CacheTier.Primary)] ICache primary,
+                                      [FromKeyedServices(typeof(MarkerKey))] ICache? typed,
+                                      [FromKeyedServices("quoted\"key")] ICache? quoted)
+                                      => primary.Get("k");
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("GetService<global::ICache>()");
+        generated.Should().Contain("GetRequiredKeyedService<global::ICache>((global::CacheTier)(0))");
+        generated.Should().Contain("GetKeyedService<global::ICache>(typeof(global::MarkerKey))");
+        generated.Should().Contain("GetKeyedService<global::ICache>(\"quoted\\\"key\")");
+    }
+
+    [Fact]
+    public async Task Enum_Parameters_Emit_AotSafe_Enum_TryParse_Across_Sources()
+    {
+        const string Source = """
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Mvc;
+
+                              public enum SortOrder { Asc, Desc }
+
+                              public static class Api
+                              {
+                                  [Get("/orders/{order}")]
+                                  public static ErrorOr<string> Handler(
+                                      SortOrder order,
+                                      SortOrder direction = SortOrder.Asc,
+                                      SortOrder[]? filters = null,
+                                      [FromHeader(Name = "X-Order")] SortOrder? headerOrder = null)
+                                      => $"{order}:{direction}";
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("global::System.Enum.TryParse<global::SortOrder>(p0Raw, ignoreCase: true, out var p0)");
+        generated.Should().Contain("global::System.Enum.TryParse<global::SortOrder>(p1Raw, ignoreCase: true, out var p1Temp)");
+        generated.Should().Contain("global::System.Enum.TryParse<global::SortOrder>(item, ignoreCase: true, out var parsedItem)");
+        generated.Should().Contain("p2List.ToArray()");
+    }
+
+    [Fact]
+    public async Task FromHeader_And_FromForm_Forward_Custom_TryParse_And_Collections()
+    {
+        const string Source = """
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Mvc;
+
+                              public readonly record struct CustomCode(string Value)
+                              {
+                                  public static bool TryParse(string? s, out CustomCode result)
+                                  {
+                                      result = new CustomCode(s ?? "");
+                                      return !string.IsNullOrEmpty(s);
+                                  }
+                              }
+
+                              public sealed record UploadForm(CustomCode Code, string[] Tags);
+
+                              public static class Api
+                              {
+                                  [Post("/upload")]
+                                  public static ErrorOr<string> Handler(
+                                      [FromHeader(Name = "X-Code")] CustomCode headerCode,
+                                      [FromForm] UploadForm upload,
+                                      [FromHeader(Name = "X-Tags")] string[]? headerTags = null)
+                                      => $"{headerCode.Value}:{upload.Code.Value}:{upload.Tags.Length}";
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("global::CustomCode.TryParse(p0Raw.ToString(), out var p0Temp)");
+        generated.Should().Contain("global::CustomCode.TryParse(p1_f0Raw.ToString(), out var p1_f0Temp)");
+        generated.Should().NotContain("if (!false)");
+    }
+
+    [Fact]
+    public async Task Optional_And_Defaulted_Route_Parameters_Emit_Fallback_Assignment()
+    {
+        const string Source = """
+                              using ErrorOr;
+
+                              public static class Api
+                              {
+                                  [Get("/items/{id:int?}/{slug?}")]
+                                  public static ErrorOr<string> Handler(int id = 1, string slug = "home")
+                                      => $"{id}:{slug}";
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("p0 = 1;");
+        generated.Should().Contain("p1 = \"home\";");
+        generated.Should().Contain("Handler(p0.Value, p1!)");
+    }
 }

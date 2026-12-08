@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using ANcpLua.Roslyn.Utilities.Matching;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using SymbolMatch = ANcpLua.Roslyn.Utilities.Matching.Match;
 
 namespace ErrorOr.Generators;
@@ -64,6 +65,8 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         type = type.UnwrapNullable();
 
+        if (type.TypeKind == TypeKind.Enum) return RoutePrimitiveKind.Enum;
+
         return type.SpecialType switch
         {
             SpecialType.System_String => RoutePrimitiveKind.String,
@@ -103,6 +106,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
     private static CustomBindingMethod DetectCustomBinding(ITypeSymbol type)
     {
+        type = type.UnwrapNullable();
         if (type is not INamedTypeSymbol namedType || IsPrimitiveOrWellKnownType(namedType))
             return CustomBindingMethod.None;
 
@@ -116,8 +120,8 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         type = type.UnwrapNullable();
 
-        // Check for primitive types (int, string, bool, etc.)
-        if (type.SpecialType is not SpecialType.None) return true;
+        // Check for primitive types (int, string, bool, etc.) and enums
+        if (type.SpecialType is not SpecialType.None || type.TypeKind == TypeKind.Enum) return true;
 
         // Check for well-known non-primitive types that have built-in conversions
         return TryGetRoutePrimitiveKindBySymbol(type) is not null;
@@ -257,10 +261,20 @@ public sealed partial class ErrorOrEndpointGenerator
             .FirstOrDefault(static a =>
                 ErrorOrContext.MatchesType(a.AttributeClass, WellKnownTypes.FromKeyedServicesAttribute));
 
-        if (attr is null) return null;
+        if (attr is null || attr.ConstructorArguments.IsDefaultOrEmpty) return null;
 
-        var val = attr.GetConstructorArgument<object>(0);
-        return val switch { string s => $"\"{s}\"", null => null, _ => val.ToString() };
+        var arg = attr.ConstructorArguments[0];
+        if (arg.IsNull || arg.Value is not { } value) return "null";
+
+        if (arg.Kind == TypedConstantKind.Type && value is ITypeSymbol typeSymbol)
+            return $"typeof({typeSymbol.GetFullyQualifiedName()})";
+
+        if (arg.Type is not null)
+            return FormatDefaultValueLiteral(value, arg.Type, isNonNullableValueType: false);
+
+        return value is string s
+            ? SymbolDisplay.FormatLiteral(s, quote: true)
+            : value.ToString();
     }
 
     private static string? TryGetAttributeName(ISymbol parameter, string attributeName)
@@ -334,8 +348,8 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         type = type.UnwrapNullable();
 
-        // Primitives are not complex
-        if (type.SpecialType is not SpecialType.None) return false;
+        // Primitives and enums are not complex
+        if (type.SpecialType is not SpecialType.None || type.TypeKind == TypeKind.Enum) return false;
 
         // Well-known types (Guid, DateTime, etc.) are not complex
         if (TryGetRoutePrimitiveKindBySymbol(type) is not null) return false;

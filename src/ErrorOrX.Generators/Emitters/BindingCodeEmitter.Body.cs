@@ -92,15 +92,44 @@ internal static partial class BindingCodeEmitter
         if (!param.Children.IsDefaultOrEmpty)
         {
             var usesBindFail = false;
+            var childArgs = new List<string>(param.Children.Length);
             for (var i = 0; i < param.Children.Length; i++)
             {
                 var child = param.Children[i];
-                usesBindFail |= EmitParameterBinding(code, in child, $"{paramName}_f{i}", bindFailFn, isAsync);
+                var childVar = $"{paramName}_f{i}";
+                usesBindFail |= EmitParameterBinding(code, in child, childVar, bindFailFn, isAsync);
+                childArgs.Add(BuildArgumentExpression(in child, childVar));
             }
 
-            var args = string.Join(", ", param.Children.AsImmutableArray().Select((_, i) => $"{paramName}_f{i}"));
-            code.AppendLine($"            var {paramName} = new {param.TypeFqn}({args});");
+            code.AppendLine($"            var {paramName} = new {param.TypeFqn}({string.Join(", ", childArgs)});");
             return usesBindFail;
+        }
+
+        if (param is { IsCollection: true, CollectionItemTypeFqn: { } itemType })
+        {
+            var fieldNameCol = param.KeyName ?? param.Name;
+            var usesBindFailCol = false;
+            code.AppendLine($"            var {paramName}Raw = form[\"{fieldNameCol}\"];");
+            code.AppendLine($"            var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
+            code.AppendLine($"            foreach (var item in {paramName}Raw)");
+            code.AppendLine("            {");
+            if (itemType.IsStringType())
+            {
+                code.Append("                if (item is { Length: > 0 } validItem) ").Append(paramName).AppendLine("List.Add(validItem);");
+            }
+            else
+            {
+                usesBindFailCol = true;
+                code.AppendLine(
+                    $"                if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
+                code.AppendLine(
+                    $"                else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
+            }
+
+            code.AppendLine("            }");
+            var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
+            code.AppendLine($"            var {paramName} = {assignment};");
+            return usesBindFailCol;
         }
 
         var usesBindFailScalar = false;
@@ -135,7 +164,7 @@ internal static partial class BindingCodeEmitter
         {
             usesBindFailScalar = true;
             code.AppendLine(
-                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp", param.CustomBinding, param.IsEnum)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
             code.AppendLine($"                {paramName} = {paramName}Temp;");
         }
 

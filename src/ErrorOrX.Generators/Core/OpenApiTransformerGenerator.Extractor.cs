@@ -163,9 +163,23 @@ public sealed partial class OpenApiTransformerGenerator
                 // Explicit attribute wins
                 name = explicitName ?? param.Name;
                 location = explicitLocation;
-                required = location == "path" ||
-                           (param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
-                            !param.HasExplicitDefaultValue);
+                if (location == "path")
+                {
+                    required = true;
+                    foreach (var rp in routeParams)
+                    {
+                        if (string.Equals(rp.Name, name, StringComparison.OrdinalIgnoreCase) && rp.IsOptional)
+                        {
+                            required = false;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    required = param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
+                               !param.HasExplicitDefaultValue;
+                }
             }
             else if (routeParamNames.Contains(param.Name))
             {
@@ -184,7 +198,7 @@ public sealed partial class OpenApiTransformerGenerator
                     }
                 }
             }
-            else if (IsPrimitiveType(typeFqn))
+            else if (IsPrimitiveType(typeFqn) || param.Type.UnwrapNullable().TypeKind == TypeKind.Enum)
             {
                 // Primitive not in route = query
                 name = param.Name;

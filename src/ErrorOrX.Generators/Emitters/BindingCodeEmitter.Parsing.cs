@@ -23,8 +23,14 @@ internal static partial class BindingCodeEmitter
         if (source == ParameterSource.Body && !param.IsNullable)
             return param.IsNonNullableValueType ? paramName + ".Value" : paramName + "!";
 
-        if (source == ParameterSource.Route && param is { IsNullable: false, IsNonNullableValueType: false })
-            return paramName + "!";
+        if (source == ParameterSource.Route)
+        {
+            if (param is { IsNullable: false, IsNonNullableValueType: true, HasDefaultValue: true })
+                return paramName + ".Value";
+            if (param is { IsNullable: false, IsNonNullableValueType: false })
+                return paramName + "!";
+            return paramName;
+        }
 
         if (source is ParameterSource.Query or ParameterSource.Header
             && param is { IsNullable: false, IsNonNullableValueType: true })
@@ -42,8 +48,14 @@ internal static partial class BindingCodeEmitter
     }
 
     private static string GetTryParseExpression(string typeFqn, string rawName, string outputName,
-        CustomBindingMethod customBinding = CustomBindingMethod.None)
+        CustomBindingMethod customBinding = CustomBindingMethod.None, bool isEnum = false)
     {
+        if (isEnum)
+        {
+            var baseType = typeFqn.TrimEnd('?');
+            return $"global::System.Enum.TryParse<{baseType}>({rawName}, ignoreCase: true, out var {outputName})";
+        }
+
         if (customBinding is CustomBindingMethod.TryParse)
         {
             var baseType = typeFqn.TrimEnd('?');
@@ -102,6 +114,20 @@ internal static partial class BindingCodeEmitter
 
             _ => "false"
         };
+    }
+
+    private static string FormatCollectionAssignment(string typeFqn, string itemType, string listVarName)
+    {
+        var trimmed = typeFqn.TrimEnd('?');
+        if (trimmed.EndsWithOrdinal("[]")) return $"{listVarName}.ToArray()";
+
+        if (trimmed.StartsWith("global::System.Collections.Generic.HashSet<", StringComparison.Ordinal) ||
+            trimmed.StartsWith("System.Collections.Generic.HashSet<", StringComparison.Ordinal))
+        {
+            return $"new global::System.Collections.Generic.HashSet<{itemType}>({listVarName})";
+        }
+
+        return listVarName;
     }
 
     /// <summary>

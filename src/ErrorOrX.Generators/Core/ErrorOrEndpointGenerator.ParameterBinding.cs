@@ -231,7 +231,9 @@ public sealed partial class ErrorOrEndpointGenerator
             emptyBodyBehavior,
             validatableProperties,
             HasDefaultValue: meta.HasDefaultValue,
-            DefaultValueLiteral: meta.DefaultValueLiteral));
+            DefaultValueLiteral: meta.DefaultValueLiteral,
+            IsEnum: meta.IsEnum,
+            IsCollectionItemEnum: meta.IsCollectionItemEnum));
     }
 
     private readonly record struct ParameterClassificationResult(bool IsError, EndpointParameter Parameter)

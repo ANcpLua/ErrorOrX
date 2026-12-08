@@ -45,14 +45,18 @@ internal static partial class BindingCodeEmitter
 
     private static bool EmitServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
-        code.AppendLine($"            var {paramName} = ctx.RequestServices.GetRequiredService<{param.TypeFqn}>();");
+        var nonNullFqn = param.TypeFqn.TrimEnd('?');
+        var method = param.IsNullable || param.HasDefaultValue ? "GetService" : "GetRequiredService";
+        code.AppendLine($"            var {paramName} = ctx.RequestServices.{method}<{nonNullFqn}>();");
         return false;
     }
 
     private static bool EmitKeyedServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
+        var nonNullFqn = param.TypeFqn.TrimEnd('?');
+        var method = param.IsNullable || param.HasDefaultValue ? "GetKeyedService" : "GetRequiredKeyedService";
         code.AppendLine(
-            $"            var {paramName} = ctx.RequestServices.GetRequiredKeyedService<{param.TypeFqn}>({param.KeyName});");
+            $"            var {paramName} = ctx.RequestServices.{method}<{nonNullFqn}>({param.KeyName});");
         return false;
     }
 
@@ -107,11 +111,40 @@ internal static partial class BindingCodeEmitter
         string bindFailFn, bool isAsync)
     {
         var routeName = param.KeyName ?? param.Name;
-        code.AppendLine(
-            param.TypeFqn.IsStringType()
-                ? $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName})) {FormatInlineBindFail(bindFailFn, param.Name, "is missing from route", isAsync)}"
-                : $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName}Raw) || !{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName, param.CustomBinding)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
-        return true;
+        if (!param.IsNullable && !param.HasDefaultValue)
+        {
+            code.AppendLine(
+                param.TypeFqn.IsStringType()
+                    ? $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName})) {FormatInlineBindFail(bindFailFn, param.Name, "is missing from route", isAsync)}"
+                    : $"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName}Raw) || !{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName, param.CustomBinding, param.IsEnum)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+            return true;
+        }
+
+        var usesBindFail = false;
+        var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
+        code.AppendLine($"            {declType} {paramName};");
+        code.AppendLine($"            if (!TryGetRouteValue(ctx, \"{routeName}\", out var {paramName}Raw))");
+        code.AppendLine("            {");
+        code.AppendLine(param.HasDefaultValue
+            ? $"                {paramName} = {param.DefaultValueLiteral ?? "default"};"
+            : $"                {paramName} = default;");
+        code.AppendLine("            }");
+        code.AppendLine("            else");
+        code.AppendLine("            {");
+        if (param.TypeFqn.IsStringType())
+        {
+            code.AppendLine($"                {paramName} = {paramName}Raw;");
+        }
+        else
+        {
+            usesBindFail = true;
+            code.AppendLine(
+                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName + "Temp", param.CustomBinding, param.IsEnum)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+            code.AppendLine($"                {paramName} = {paramName}Temp;");
+        }
+
+        code.AppendLine("            }");
+        return usesBindFail;
     }
 
     private static string FormatInlineBindFail(string bindFailFn, string paramName, string reason, bool isAsync)

@@ -77,4 +77,45 @@ public sealed class OpenApiTransformerEmissionTests
         result.Files.Should().NotContain(static f => f.HintName == TransformersHintName);
         result.Compiles();
     }
+
+    [Fact]
+    public async Task Extracts_Enum_Query_And_Optional_FromRoute_Parameters()
+    {
+        const string EnumAndOptionalRouteSource = """
+                                                  using ErrorOr;
+                                                  using Microsoft.AspNetCore.Mvc;
+
+                                                  namespace ErrorOr
+                                                  {
+                                                      [System.AttributeUsage(System.AttributeTargets.Method)]
+                                                      public sealed class GetAttribute : System.Attribute
+                                                      {
+                                                          public GetAttribute(string pattern) => Pattern = pattern;
+                                                          public string Pattern { get; }
+                                                      }
+                                                  }
+
+                                                  namespace OpenApiProbe
+                                                  {
+                                                      public enum SortOrder { Asc, Desc }
+
+                                                      public static class TodoApi
+                                                      {
+                                                          [Get("/todos/{id:int?}")]
+                                                          public static ErrorOr<string> List([FromRoute] int? id, SortOrder order = SortOrder.Asc)
+                                                              => $"{id}:{order}";
+                                                      }
+                                                  }
+                                                  """;
+
+        using var scope = TestConfiguration.WithAdditionalReferences([.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromRouteAttribute)]);
+        using var result = await Test<OpenApiTransformerGenerator>.Run(EnumAndOptionalRouteSource, TestContext.Current.CancellationToken);
+
+        result.Produces(TransformersHintName).Compiles();
+        result.File(TransformersHintName, static content =>
+        {
+            content.Should().Contain("(\"id\", ParameterLocation.Path, false, JsonSchemaType.Integer, \"int32\")");
+            content.Should().Contain("(\"order\", ParameterLocation.Query, false, JsonSchemaType.String, null)");
+        });
+    }
 }

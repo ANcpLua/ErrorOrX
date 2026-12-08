@@ -37,6 +37,7 @@ public sealed class IntegrationTestApp
             });
         services.AddAuthorization();
         services.AddEndpointsApiExplorer();
+        services.AddKeyedSingleton<IKeyedTestService>(ServiceTier.Primary, new KeyedTestService("primary"));
 
         services.AddErrorOrEndpoints();
     }
@@ -85,6 +86,68 @@ public static class TestEndpoints
     public static ErrorOr<string> AsParamsWithForm([AsParameters] AsParamsFormRequest req)
     {
         return $"{req.Label}:{req.Count}";
+    }
+
+    [Get("/parity/enum-query")]
+    public static ErrorOr<string> EnumQuery(
+        SortOrder order = SortOrder.Asc,
+        SortOrder? fallback = null,
+        SortOrder[]? filters = null)
+    {
+        var joined = filters is { Length: > 0 } ? string.Join(",", filters) : "none";
+        return $"{order}|{fallback?.ToString() ?? "null"}|{joined}";
+    }
+
+    [Get("/parity/enum-route/{order}")]
+    public static ErrorOr<string> EnumRoute(SortOrder order)
+    {
+        return order.ToString();
+    }
+
+    [Get("/parity/enum-header")]
+    public static ErrorOr<string> EnumHeader([FromHeader(Name = "X-Order")] SortOrder order = SortOrder.Asc)
+    {
+        return order.ToString();
+    }
+
+    [Get("/parity/route-optional/{id:int?}")]
+    public static ErrorOr<string> RouteOptional(int? id)
+    {
+        return id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none";
+    }
+
+    [Get("/parity/route-default/{page:int?}/{slug?}")]
+    public static ErrorOr<string> RouteDefault(int page = 1, string slug = "home")
+    {
+        return $"{page}:{slug}";
+    }
+
+    [Get("/parity/nullable-services")]
+    public static ErrorOr<string> NullableServices(
+        IOptionalTestService? optional,
+        [FromKeyedServices(ServiceTier.Primary)] IKeyedTestService primary,
+        [FromKeyedServices(ServiceTier.Secondary)] IKeyedTestService? missingKeyed)
+    {
+        return $"{(optional is null ? "null" : "present")}|{primary.Tag}|{(missingKeyed is null ? "null" : missingKeyed.Tag)}";
+    }
+
+    [Post("/parity/custom-binding")]
+    public static ErrorOr<string> CustomBinding(
+        [FromHeader(Name = "X-Code")] CustomCode headerCode,
+        [FromForm] CustomCode formCode,
+        CustomCode? optionalCode = null,
+        HashSet<int>? setIds = null)
+    {
+        var sortedIds = setIds is { Count: > 0 }
+            ? string.Join(",", setIds.OrderBy(static x => x))
+            : "none";
+        return $"{headerCode.Value}|{formCode.Value}|{optionalCode?.Value ?? "none"}|{sortedIds}";
+    }
+
+    [Post("/parity/enum-form")]
+    public static ErrorOr<string> EnumForm([FromForm] SortOrder order = SortOrder.Asc)
+    {
+        return order.ToString();
     }
 
     [Get("/parity/query-int")]
@@ -174,3 +237,45 @@ public readonly record struct PointStruct(int X, int Y);
 public sealed record AsParamsBodyRequest(string Id, [FromBody] TestDto Body);
 
 public sealed record AsParamsFormRequest([FromForm] string Label, [FromForm] int Count = 1);
+
+public enum SortOrder
+{
+    Asc,
+    Desc
+}
+
+public enum ServiceTier
+{
+    Primary,
+    Secondary
+}
+
+public interface IOptionalTestService
+{
+    string Name { get; }
+}
+
+public interface IKeyedTestService
+{
+    string Tag { get; }
+}
+
+public sealed class KeyedTestService(string tag) : IKeyedTestService
+{
+    public string Tag { get; } = tag;
+}
+
+public readonly record struct CustomCode(string Value)
+{
+    public static bool TryParse(string? input, out CustomCode result)
+    {
+        if (input is not null && input.StartsWith("C-", StringComparison.Ordinal) && input.Length > 2)
+        {
+            result = new CustomCode(input);
+            return true;
+        }
+
+        result = default;
+        return false;
+    }
+}

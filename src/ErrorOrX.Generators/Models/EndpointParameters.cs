@@ -36,7 +36,8 @@ internal enum RoutePrimitiveKind
     DateTimeOffset,
     DateOnly,
     TimeOnly,
-    TimeSpan
+    TimeSpan,
+    Enum
 }
 
 /// <summary>
@@ -110,7 +111,9 @@ internal readonly record struct EndpointParameter(
     EquatableArray<ValidatablePropertyDescriptor> ValidatableProperties = default,
     EquatableArray<EndpointParameter> InitProperties = default,
     bool HasDefaultValue = false,
-    string? DefaultValueLiteral = null);
+    string? DefaultValueLiteral = null,
+    bool IsEnum = false,
+    bool IsCollectionItemEnum = false);
 
 /// <summary>
 ///     Raw metadata extracted from a method parameter for binding classification.
@@ -157,6 +160,8 @@ internal readonly struct ParameterMeta(
     public bool IsCollection => Flags.HasFlag(ParameterFlags.Collection);
     public bool RequiresValidation => Flags.HasFlag(ParameterFlags.RequiresValidation);
     public bool HasDefaultValue => Flags.HasFlag(ParameterFlags.HasDefaultValue);
+    public bool IsEnum => RouteKind == RoutePrimitiveKind.Enum;
+    public bool IsCollectionItemEnum => CollectionItemPrimitiveKind == RoutePrimitiveKind.Enum;
 
     public bool IsHttpContext => SpecialKind == SpecialParameterKind.HttpContext;
     public bool IsCancellationToken => SpecialKind == SpecialParameterKind.CancellationToken;

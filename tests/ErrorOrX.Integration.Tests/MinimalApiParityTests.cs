@@ -259,6 +259,104 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         body.Should().Contain("\"two\"");
     }
 
+    [Fact]
+    public async Task Enum_Query_Route_And_Header_Bind_CaseInsensitively_And_Reject_Invalid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var defaultResp = await Client.GetAsync("/parity/enum-query", ct);
+        defaultResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await defaultResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Asc|null|none");
+
+        var parsedResp = await Client.GetAsync("/parity/enum-query?order=desc&fallback=ASC&filters=asc&filters=DESC", ct);
+        parsedResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await parsedResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Desc|Asc|Asc,Desc");
+
+        var invalidQuery = await Client.GetAsync("/parity/enum-query?order=notanenum", ct);
+        invalidQuery.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var routeOk = await Client.GetAsync("/parity/enum-route/desc", ct);
+        routeOk.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await routeOk.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Desc");
+
+        var routeBad = await Client.GetAsync("/parity/enum-route/bogus", ct);
+        routeBad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var headerReq = new HttpRequestMessage(HttpMethod.Get, "/parity/enum-header");
+        headerReq.Headers.Add("X-Order", "desc");
+        var headerResp = await Client.SendAsync(headerReq, ct);
+        headerResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await headerResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Desc");
+    }
+
+    [Fact]
+    public async Task Optional_And_Defaulted_Route_Parameters_Bind_When_Present_Or_Omitted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var omittedNullable = await Client.GetAsync("/parity/route-optional", ct);
+        omittedNullable.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await omittedNullable.Content.ReadFromJsonAsync<string>(ct)).Should().Be("none");
+
+        var presentNullable = await Client.GetAsync("/parity/route-optional/42", ct);
+        presentNullable.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await presentNullable.Content.ReadFromJsonAsync<string>(ct)).Should().Be("42");
+
+        var bothDefault = await Client.GetAsync("/parity/route-default", ct);
+        bothDefault.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await bothDefault.Content.ReadFromJsonAsync<string>(ct)).Should().Be("1:home");
+
+        var oneProvided = await Client.GetAsync("/parity/route-default/3", ct);
+        oneProvided.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await oneProvided.Content.ReadFromJsonAsync<string>(ct)).Should().Be("3:home");
+
+        var bothProvided = await Client.GetAsync("/parity/route-default/3/about", ct);
+        bothProvided.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await bothProvided.Content.ReadFromJsonAsync<string>(ct)).Should().Be("3:about");
+    }
+
+    [Fact]
+    public async Task Nullable_Services_And_Enum_Keyed_Services_Resolve_Without_Throwing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/nullable-services", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<string>(ct)).Should().Be("null|primary|null");
+    }
+
+    [Fact]
+    public async Task Custom_TryParse_Header_Form_NullableStruct_And_HashSet_Bind_Correctly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        using var req = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/parity/custom-binding?optionalCode=C-99&setIds=5&setIds=2&setIds=5")
+        {
+            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")])
+        };
+        req.Headers.Add("X-Code", "C-10");
+
+        var response = await Client.SendAsync(req, ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<string>(ct)).Should().Be("C-10|C-20|C-99|2,5");
+
+        using var enumForm = new FormUrlEncodedContent([new KeyValuePair<string, string>("order", "desc")]);
+        var enumFormResp = await Client.PostAsync("/parity/enum-form", enumForm, ct);
+        enumFormResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await enumFormResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Desc");
+
+        using var badHeaderReq = new HttpRequestMessage(HttpMethod.Post, "/parity/custom-binding")
+        {
+            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")])
+        };
+        badHeaderReq.Headers.Add("X-Code", "invalid");
+
+        var badResp = await Client.SendAsync(badHeaderReq, ct);
+        badResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     private sealed class UnknownLengthJsonContent : HttpContent
     {
         private readonly byte[] _bytes;

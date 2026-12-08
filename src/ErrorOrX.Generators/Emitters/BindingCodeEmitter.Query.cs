@@ -49,14 +49,13 @@ internal static partial class BindingCodeEmitter
         {
             usesBindFail = true;
             code.AppendLine(
-                $"                if ({GetTryParseExpression(itemType, "item", "parsedItem")}) {paramName}List.Add(parsedItem);");
+                $"                if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
             code.AppendLine(
                 $"                else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
         }
 
         code.AppendLine("            }");
-        var isArray = param.TypeFqn.EndsWithOrdinal("[]");
-        var assignment = isArray ? $"{paramName}List.ToArray()" : $"{paramName}List";
+        var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
         code.AppendLine($"            var {paramName} = {assignment};");
         return usesBindFail;
     }
@@ -94,7 +93,7 @@ internal static partial class BindingCodeEmitter
         {
             usesBindFail = true;
             code.AppendLine(
-                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName + "Temp", param.CustomBinding)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+                $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw", paramName + "Temp", param.CustomBinding, param.IsEnum)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
             code.AppendLine($"                {paramName} = {paramName}Temp;");
         }
 
@@ -114,9 +113,13 @@ internal static partial class BindingCodeEmitter
             code.AppendLine(
                 $"            if (!ctx.Request.Headers.TryGetValue(\"{key}\", out var {paramName}Raw) || {paramName}Raw.Count is 0)");
             code.AppendLine("            {");
-            if (param.IsNullable)
+            if (param.HasDefaultValue)
             {
-                code.AppendLine($"                {paramName} = default!;");
+                code.AppendLine($"                {paramName} = {param.DefaultValueLiteral ?? "default!"};");
+            }
+            else if (param.IsNullable)
+            {
+                code.AppendLine($"                {paramName} = default;");
             }
             else
             {
@@ -143,13 +146,12 @@ internal static partial class BindingCodeEmitter
                 // Empty items still drop (BCL convention, same as query).
                 usesBindFail = true;
                 code.AppendLine(
-                    $"                    if ({GetTryParseExpression(itemType, "item", "parsedItem")}) {paramName}List.Add(parsedItem);");
+                    $"                    if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
                 code.AppendLine(
                     $"                    else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
             }
             code.AppendLine("                }");
-            var isArray = param.TypeFqn.EndsWithOrdinal("[]");
-            var assignment = isArray ? $"{paramName}List.ToArray()" : $"{paramName}List";
+            var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
             code.AppendLine($"                {paramName} = {assignment};");
         }
         else
@@ -184,7 +186,7 @@ internal static partial class BindingCodeEmitter
             {
                 usesBindFail = true;
                 code.AppendLine(
-                    $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp")}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
+                    $"                if (!{GetTryParseExpression(param.TypeFqn, paramName + "Raw.ToString()", paramName + "Temp", param.CustomBinding, param.IsEnum)}) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid format", isAsync)}");
                 code.AppendLine($"                {paramName} = {paramName}Temp;");
             }
         }
