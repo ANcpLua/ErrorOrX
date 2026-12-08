@@ -26,7 +26,7 @@ public sealed partial class ErrorOrEndpointGenerator
             {
                 if (param.Source != ParameterSource.Body) continue;
 
-                var bodyTypeFqn = param.TypeFqn.TrimEnd('?');
+                var bodyTypeFqn = param.NonNullTypeFqn;
                 if (!bodyTypes.ContainsKey(bodyTypeFqn))
                     bodyTypes[bodyTypeFqn] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
             }

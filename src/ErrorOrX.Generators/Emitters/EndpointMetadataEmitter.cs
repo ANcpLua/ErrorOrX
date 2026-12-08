@@ -44,25 +44,39 @@ internal static class EndpointMetadataEmitter
     /// </summary>
     private static void EmitAcceptsMetadata(StringBuilder code, in EndpointDescriptor ep, string indent)
     {
-        var bodyParam = ep.EnumerateAllParameters()
-            .FirstOrDefault(static p => p.Source == ParameterSource.Body);
+        EndpointParameter? bodyParam = null;
+        var hasFormParams = false;
+        var hasFormFileParams = false;
+
+        foreach (var p in ep.EnumerateAllParameters())
+        {
+            if (bodyParam is null && p.Source == ParameterSource.Body)
+                bodyParam = p;
+
+            if (p.Source.IsFormRelated())
+            {
+                hasFormParams = true;
+                if (p.Source is ParameterSource.FormFile or ParameterSource.FormFiles)
+                    hasFormFileParams = true;
+            }
+        }
 
         // Append form (not interpolation) so the emitted `new[] { "..." }` braces stay literal
         // instead of needing `{{ }}` escaping.
-        if (bodyParam.Name is not null)
+        if (bodyParam is { } body)
             code.Append(indent)
                 .Append(".WithMetadata(new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new[] { \"")
                 .Append(WellKnownTypes.Constants.ContentTypeJson)
                 .Append("\" }, typeof(")
-                .Append(bodyParam.TypeFqn.TrimEnd('?'))
+                .Append(body.NonNullTypeFqn)
                 .AppendLine(")))");
-        else if (ep.HasFormParams)
+        else if (hasFormParams)
         {
             code.Append(indent)
                 .Append(".WithMetadata(new global::Microsoft.AspNetCore.Http.Metadata.AcceptsMetadata(new[] { \"")
                 .Append(WellKnownTypes.Constants.ContentTypeFormData)
                 .Append('"');
-            if (!ep.HasFormFileParams)
+            if (!hasFormFileParams)
             {
                 code.Append(", \"")
                     .Append(WellKnownTypes.Constants.ContentTypeFormUrlEncoded)
@@ -129,8 +143,7 @@ internal static class EndpointMetadataEmitter
         var badRequestTypeFqn = unionResult.UsesValidationProblemFor400
             ? WellKnownTypes.Fqn.HttpValidationProblemDetails
             : WellKnownTypes.Fqn.ProblemDetails;
-        foreach (var statusCode in unionResult.ExplicitProduceCodes.AsImmutableArray().Distinct()
-                     .OrderBy(static x => x))
+        foreach (var statusCode in unionResult.ExplicitProduceCodes.AsImmutableArray())
         {
             EmitProducesMetadataLine(code, indent, statusCode,
                 statusCode == 400 ? badRequestTypeFqn : WellKnownTypes.Fqn.ProblemDetails,

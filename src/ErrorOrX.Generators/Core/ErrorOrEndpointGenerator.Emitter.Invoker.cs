@@ -73,8 +73,8 @@ public sealed partial class ErrorOrEndpointGenerator
         if (ctx.HasFormBinding) EmitFormContentTypeGuard(bodyCode);
 
         var args = new StringBuilder();
-        var bclValidationParams = new List<(string ParamName, bool IsNullable)>();
-        var aotValidationParams = new List<(string ParamName, string TypeFqn)>();
+        var bclValidationParams = new List<(string ParamName, bool CanBeNull)>();
+        var aotValidationParams = new List<(string ParamName, string TypeFqn, bool CanBeNull)>();
         for (var i = 0; i < ep.HandlerParameters.Length; i++)
         {
             var param = ep.HandlerParameters[i];
@@ -172,18 +172,34 @@ public sealed partial class ErrorOrEndpointGenerator
         in EndpointParameter param,
         string varName,
         bool aotValidation,
-        List<(string ParamName, bool IsNullable)> bclValidationParams,
-        List<(string ParamName, string TypeFqn)> aotValidationParams)
+        List<(string ParamName, bool CanBeNull)> bclValidationParams,
+        List<(string ParamName, string TypeFqn, bool CanBeNull)> aotValidationParams)
     {
         if (param.RequiresValidation)
         {
+            var canBeNull = param.IsNullable ||
+                            (param.Source == ParameterSource.Body &&
+                             (param.EmptyBodyBehavior == EmptyBodyBehavior.Allow || param.HasDefaultValue));
+
             // AOT-safe path when the consumer references Microsoft.Extensions.Validation AND a
             // source-generated ValidatableTypeInfo exists for this type (validatable properties).
             // Otherwise fall back to reflection-based Validator.TryValidateObject (EOE034 territory).
             if (aotValidation && !param.ValidatableProperties.IsDefaultOrEmpty)
-                aotValidationParams.Add((varName, param.TypeFqn.TrimEnd('?')));
+                aotValidationParams.Add((varName, param.NonNullTypeFqn, canBeNull));
             else
-                bclValidationParams.Add((varName, param.IsNullable));
+                bclValidationParams.Add((varName, canBeNull));
+        }
+
+        if (param.Source == ParameterSource.Form && !param.Children.IsDefaultOrEmpty)
+        {
+            for (var i = 0; i < param.Children.Length; i++)
+            {
+                var child = param.Children[i];
+                CollectValidationTargets(in child, $"{varName}_f{i}", aotValidation, bclValidationParams,
+                    aotValidationParams);
+            }
+
+            return;
         }
 
         if (param.Source != ParameterSource.AsParameters) return;
@@ -209,38 +225,48 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     Emits BCL validation calls for parameters that have ValidationAttribute or implement IValidatableObject.
     ///     Uses System.ComponentModel.DataAnnotations.Validator.TryValidateObject for validation.
     /// </summary>
-    private static void EmitBclValidation(StringBuilder code, List<(string ParamName, bool IsNullable)> validationParams,
+    private static void EmitBclValidation(StringBuilder code, List<(string ParamName, bool CanBeNull)> validationParams,
         string resultTypeFqn, bool isAsync)
     {
         code.AppendLine();
         code.AppendLine("            // BCL Validation");
 
-        foreach (var (paramName, isNullable) in validationParams)
+        foreach (var (paramName, canBeNull) in validationParams)
         {
-            var guardPrefix = isNullable ? $"{paramName} is not null && " : "";
+            var indent = canBeNull ? "                " : "            ";
+            var inner = canBeNull ? "                    " : "                ";
+            var dictIndent = canBeNull ? 20 : 16;
+
+            if (canBeNull)
+            {
+                code.AppendLine($"            if ({paramName} is not null)");
+                code.AppendLine("            {");
+            }
+
             code.AppendLine(
-                $"            var {paramName}ValidationResults = new {WellKnownTypes.Fqn.List}<{WellKnownTypes.Fqn.ValidationResult}>();");
+                $"{indent}var {paramName}ValidationResults = new {WellKnownTypes.Fqn.List}<{WellKnownTypes.Fqn.ValidationResult}>();");
             code.AppendLine(
-                $"            if ({guardPrefix}!{WellKnownTypes.Fqn.Validator}.TryValidateObject({paramName}!, new {WellKnownTypes.Fqn.ValidationContext}({paramName}!), {paramName}ValidationResults, validateAllProperties: true))");
-            code.AppendLine("            {");
+                $"{indent}if (!{WellKnownTypes.Fqn.Validator}.TryValidateObject({paramName}!, new {WellKnownTypes.Fqn.ValidationContext}({paramName}!), {paramName}ValidationResults, validateAllProperties: true))");
+            code.AppendLine($"{indent}{{");
             BindingCodeEmitter.EmitValidationDictBuilder(
-                code, 16, "validationDict", $"{paramName}ValidationResults", "vr",
+                code, dictIndent, "validationDict", $"{paramName}ValidationResults", "vr",
                 "key", "vr.ErrorMessage ?? \"\"",
                 keyVarDecl: "var key = vr.MemberNames.FirstOrDefault() ?? \"\";");
 
             code.AppendLine(
-                $"                {resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict);");
+                $"{inner}{resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}(validationDict);");
             if (isAsync)
             {
-                code.AppendLine("                await validationResult.ExecuteAsync(ctx);");
-                code.AppendLine("                return;");
+                code.AppendLine($"{inner}await validationResult.ExecuteAsync(ctx);");
+                code.AppendLine($"{inner}return;");
             }
             else
             {
-                code.AppendLine("                return validationResult.ExecuteAsync(ctx);");
+                code.AppendLine($"{inner}return validationResult.ExecuteAsync(ctx);");
             }
 
-            code.AppendLine("            }");
+            code.AppendLine($"{indent}}}");
+            if (canBeNull) code.AppendLine("            }");
         }
 
         code.AppendLine();
@@ -253,41 +279,53 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     collects errors into <c>ValidateContext.ValidationErrors</c>. Always async (the invoker method is
     ///     forced async via <see cref="UsesAotValidation" />).
     /// </summary>
-    private static void EmitAotValidation(StringBuilder code, List<(string ParamName, string TypeFqn)> validationParams,
+    private static void EmitAotValidation(StringBuilder code,
+        List<(string ParamName, string TypeFqn, bool CanBeNull)> validationParams,
         string resultTypeFqn)
     {
         code.AppendLine();
         code.AppendLine(
             "            // AOT-safe validation (Microsoft.Extensions.Validation, source-generated, no reflection)");
 
-        foreach (var (paramName, typeFqn) in validationParams)
+        foreach (var (paramName, typeFqn, canBeNull) in validationParams)
         {
             var safeId = typeFqn.SanitizeIdentifier();
-            code.AppendLine($"            var {paramName}ValidateContext = new {WellKnownTypes.Fqn.ValidateContext}");
-            code.AppendLine("            {");
-            code.AppendLine("                ServiceProvider = ctx.RequestServices,");
+            var indent = canBeNull ? "                " : "            ";
+            var inner = canBeNull ? "                    " : "                ";
+            var deep = canBeNull ? "                        " : "                    ";
+
+            if (canBeNull)
+            {
+                code.AppendLine($"            if ({paramName} is not null)");
+                code.AppendLine("            {");
+            }
+
+            code.AppendLine($"{indent}var {paramName}ValidateContext = new {WellKnownTypes.Fqn.ValidateContext}");
+            code.AppendLine($"{indent}{{");
+            code.AppendLine($"{inner}ServiceProvider = ctx.RequestServices,");
             code.AppendLine(
-                $"                ValidationOptions = ctx.RequestServices.GetRequiredService<{WellKnownTypes.Fqn.IOptions}<{WellKnownTypes.Fqn.ValidationOptions}>>().Value");
-            code.AppendLine("            };");
+                $"{inner}ValidationOptions = ctx.RequestServices.GetRequiredService<{WellKnownTypes.Fqn.IOptions}<{WellKnownTypes.Fqn.ValidationOptions}>>().Value");
+            code.AppendLine($"{indent}}};");
             code.AppendLine(
-                $"            await {WellKnownTypes.Fqn.GeneratedValidatableInfoNamespace}.{safeId}_TypeInfo.Instance.ValidateAsync({paramName}!, {paramName}ValidateContext, ctx.RequestAborted);");
-            code.AppendLine($"            if ({paramName}ValidateContext.ValidationErrors is {{ Count: > 0 }} {paramName}RawErrors)");
-            code.AppendLine("            {");
+                $"{indent}await {WellKnownTypes.Fqn.GeneratedValidatableInfoNamespace}.{safeId}_TypeInfo.Instance.ValidateAsync({paramName}!, {paramName}ValidateContext, ctx.RequestAborted);");
+            code.AppendLine($"{indent}if ({paramName}ValidateContext.ValidationErrors is {{ Count: > 0 }} {paramName}RawErrors)");
+            code.AppendLine($"{indent}{{");
             code.AppendLine(
-                $"                var {paramName}Errors = new {WellKnownTypes.Fqn.Dictionary}<string, string[]>({paramName}RawErrors.Count);");
-            code.AppendLine($"                foreach (var {paramName}Entry in {paramName}RawErrors)");
-            code.AppendLine("                {");
-            code.AppendLine($"                    var {paramName}List = {paramName}Entry.Value;");
-            code.AppendLine($"                    var {paramName}Messages = new string[{paramName}List.Count];");
-            code.AppendLine($"                    for (var {paramName}Idx = 0; {paramName}Idx < {paramName}List.Count; {paramName}Idx++)");
-            code.AppendLine($"                        {paramName}Messages[{paramName}Idx] = {paramName}List[{paramName}Idx].ErrorMessage;");
-            code.AppendLine($"                    {paramName}Errors[{paramName}Entry.Key] = {paramName}Messages;");
-            code.AppendLine("                }");
+                $"{inner}var {paramName}Errors = new {WellKnownTypes.Fqn.Dictionary}<string, string[]>({paramName}RawErrors.Count);");
+            code.AppendLine($"{inner}foreach (var {paramName}Entry in {paramName}RawErrors)");
+            code.AppendLine($"{inner}{{");
+            code.AppendLine($"{deep}var {paramName}List = {paramName}Entry.Value;");
+            code.AppendLine($"{deep}var {paramName}Messages = new string[{paramName}List.Count];");
+            code.AppendLine($"{deep}for (var {paramName}Idx = 0; {paramName}Idx < {paramName}List.Count; {paramName}Idx++)");
+            code.AppendLine($"{deep}    {paramName}Messages[{paramName}Idx] = {paramName}List[{paramName}Idx].ErrorMessage;");
+            code.AppendLine($"{deep}{paramName}Errors[{paramName}Entry.Key] = {paramName}Messages;");
+            code.AppendLine($"{inner}}}");
             code.AppendLine(
-                $"                {resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}Errors);");
-            code.AppendLine("                await validationResult.ExecuteAsync(ctx);");
-            code.AppendLine("                return;");
-            code.AppendLine("            }");
+                $"{inner}{resultTypeFqn} validationResult = {WellKnownTypes.Fqn.TypedResults.ValidationProblem}({paramName}Errors);");
+            code.AppendLine($"{inner}await validationResult.ExecuteAsync(ctx);");
+            code.AppendLine($"{inner}return;");
+            code.AppendLine($"{indent}}}");
+            if (canBeNull) code.AppendLine("            }");
         }
 
         code.AppendLine();

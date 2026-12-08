@@ -189,21 +189,12 @@ public sealed partial class ErrorOrEndpointGenerator
             else
                 childSource = ParameterSource.Form;
 
-            children.Add(new EndpointParameter(
-                childMeta.Name,
-                childMeta.TypeFqn,
+            children.Add(ParameterSuccess(
+                in childMeta,
                 childSource,
-                childMeta.BoundName,
-                childMeta.IsNullable,
-                childMeta.IsNonNullableValueType,
-                childMeta.IsCollection,
-                childMeta.CollectionItemTypeFqn,
-                default,
-                childMeta.CustomBinding,
-                HasDefaultValue: childMeta.HasDefaultValue,
-                DefaultValueLiteral: childMeta.DefaultValueLiteral,
-                IsEnum: childMeta.IsEnum,
-                IsCollectionItemEnum: childMeta.IsCollectionItemEnum));
+                formName: childMeta.BoundName,
+                customBinding: childMeta.CustomBinding,
+                validatableProperties: childMeta.ValidatableProperties).Parameter);
         }
 
         return new ParameterClassificationResult(IsError: false, new EndpointParameter(

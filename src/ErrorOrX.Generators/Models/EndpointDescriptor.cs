@@ -127,23 +127,6 @@ internal readonly record struct EndpointDescriptor(
     }
 
     /// <summary>
-    ///     Returns true if any parameter is an uploaded file (<c>IFormFile</c> / <c>IFormFileCollection</c>).
-    /// </summary>
-    public bool HasFormFileParams
-    {
-        get
-        {
-            foreach (var p in EnumerateAllParameters())
-            {
-                if (p.Source is ParameterSource.FormFile or ParameterSource.FormFiles)
-                    return true;
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>
     ///     Returns true if endpoint has body or form binding (for OpenAPI and validation).
     ///     Uses single-pass enumeration to avoid multiple iterations.
     /// </summary>

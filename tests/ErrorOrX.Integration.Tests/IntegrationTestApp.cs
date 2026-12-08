@@ -71,6 +71,12 @@ public static class TestEndpoints
         return $"{point.X},{point.Y}";
     }
 
+    [Post("/parity/body-struct-nullable")]
+    public static ErrorOr<string> BodyStructNullable([FromBody] PointStruct? point)
+    {
+        return point is { } p ? $"{p.X},{p.Y}" : "null";
+    }
+
     [Post("/parity/body-allow-empty")]
     public static ErrorOr<string> BodyAllowEmpty(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TestDto dto)

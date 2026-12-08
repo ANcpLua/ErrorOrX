@@ -29,7 +29,13 @@ internal static partial class BindingCodeEmitter
                 return paramName + ".Value";
             if (param is { IsNullable: false, IsNonNullableValueType: false })
                 return paramName + "!";
-            return paramName;
+            if (source is ParameterSource.Service or ParameterSource.KeyedService
+            && param is { IsNullable: false, IsNonNullableValueType: false, HasDefaultValue: true })
+        {
+            return paramName + "!";
+        }
+
+        return paramName;
         }
 
         if (source is ParameterSource.Query or ParameterSource.Header
@@ -40,6 +46,12 @@ internal static partial class BindingCodeEmitter
 
         if (source is ParameterSource.Query or ParameterSource.Header
             && param is { IsNullable: false, IsNonNullableValueType: false })
+        {
+            return paramName + "!";
+        }
+
+        if (source is ParameterSource.Service or ParameterSource.KeyedService
+            && param is { IsNullable: false, IsNonNullableValueType: false, HasDefaultValue: true })
         {
             return paramName + "!";
         }
@@ -128,6 +140,41 @@ internal static partial class BindingCodeEmitter
         }
 
         return listVarName;
+    }
+
+    private static bool EmitCollectionParseLoop(
+        StringBuilder code,
+        string indent,
+        in EndpointParameter param,
+        string paramName,
+        string itemType,
+        string bindFailFn,
+        bool isAsync)
+    {
+        var bodyIndent = indent + "    ";
+        code.AppendLine($"{indent}var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
+        code.AppendLine($"{indent}foreach (var item in {paramName}Raw)");
+        code.AppendLine($"{indent}{{");
+
+        var usesBindFail = false;
+        if (itemType.IsStringType())
+        {
+            code.Append(bodyIndent)
+                .Append("if (item is { Length: > 0 } validItem) ")
+                .Append(paramName)
+                .AppendLine("List.Add(validItem);");
+        }
+        else
+        {
+            usesBindFail = true;
+            code.AppendLine(
+                $"{bodyIndent}if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
+            code.AppendLine(
+                $"{bodyIndent}else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
+        }
+
+        code.AppendLine($"{indent}}}");
+        return usesBindFail;
     }
 
     /// <summary>

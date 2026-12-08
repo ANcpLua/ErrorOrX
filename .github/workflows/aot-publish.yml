@@ -153,6 +153,7 @@ jobs:
           }
 
           expect post 200 -X POST "$base/api/todos" -H 'Content-Type: application/json' -d '{"title":"Walk the cat"}'
+          expect post-chunked 200 -X POST "$base/api/todos" -H 'Content-Type: application/json' -H 'Transfer-Encoding: chunked' -d '{"title":"Walk chunked"}'
           id=$(jq -r '.id // empty' resp-post.txt 2>/dev/null || true)
           expect get-known 200 "$base/api/todos/${id:-no-id-from-post}"
           expect get-unknown 404 "$base/api/todos/00000000-0000-0000-0000-000000000000"

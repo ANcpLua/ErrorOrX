@@ -13,7 +13,6 @@ public sealed partial class ErrorOrEndpointGenerator
     private static ParameterMeta CreateParameterMeta(IParameterSymbol parameter)
     {
         return CreateSymbolMeta(parameter, parameter.Type, parameter.NullableAnnotation,
-            collectValidatableProperties: true,
             hasDefaultValue: parameter.HasExplicitDefaultValue,
             explicitDefaultValue: parameter.HasExplicitDefaultValue ? parameter.ExplicitDefaultValue : null);
     }
@@ -26,7 +25,6 @@ public sealed partial class ErrorOrEndpointGenerator
     private static ParameterMeta CreateParameterMetaFromProperty(IPropertySymbol property)
     {
         return CreateSymbolMeta(property, property.Type, property.NullableAnnotation,
-            collectValidatableProperties: true,
             hasDefaultValue: false,
             explicitDefaultValue: null);
     }
@@ -35,7 +33,6 @@ public sealed partial class ErrorOrEndpointGenerator
         ISymbol symbol,
         ITypeSymbol type,
         NullableAnnotation nullableAnnotation,
-        bool collectValidatableProperties,
         bool hasDefaultValue,
         object? explicitDefaultValue)
     {
@@ -64,7 +61,7 @@ public sealed partial class ErrorOrEndpointGenerator
             ? ExtractKeyFromKeyedServiceAttribute(symbol)
             : null;
 
-        var validatableProperties = collectValidatableProperties && flags.HasFlag(ParameterFlags.RequiresValidation)
+        var validatableProperties = flags.HasFlag(ParameterFlags.RequiresValidation)
             ? ErrorOrContext.CollectValidatableProperties(type)
             : default;
 

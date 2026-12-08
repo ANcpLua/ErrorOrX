@@ -113,7 +113,11 @@ internal readonly record struct EndpointParameter(
     bool HasDefaultValue = false,
     string? DefaultValueLiteral = null,
     bool IsEnum = false,
-    bool IsCollectionItemEnum = false);
+    bool IsCollectionItemEnum = false)
+{
+    /// <summary>Gets <see cref="TypeFqn" /> without any trailing nullable annotation (<c>?</c>).</summary>
+    public string NonNullTypeFqn => TypeFqn.TrimEnd('?');
+}
 
 /// <summary>
 ///     Raw metadata extracted from a method parameter for binding classification.

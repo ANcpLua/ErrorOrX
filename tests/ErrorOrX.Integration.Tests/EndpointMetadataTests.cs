@@ -38,7 +38,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
     {
         var endpoints = GeneratedEndpoints();
 
-        endpoints.Should().HaveCount(28);
+        endpoints.Should().HaveCount(29);
         foreach (var endpoint in endpoints)
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
@@ -102,7 +102,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         acceptsForm!.ContentTypes.Should().Contain("multipart/form-data");
         acceptsForm.ContentTypes.Should().Contain("application/x-www-form-urlencoded");
 
-        // Error.Custom(422, ...) exposes 422 and 500 in OpenAPI fallback metadata.
+        // [ProducesError(422, ...)] exposes 422 and 500 in OpenAPI fallback metadata.
         var customErr = descriptions.Single(static d => d.RelativePath == "parity/custom-error");
         customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 422 && r.Type == typeof(ProblemDetails));
         customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 500 && r.Type == typeof(ProblemDetails));

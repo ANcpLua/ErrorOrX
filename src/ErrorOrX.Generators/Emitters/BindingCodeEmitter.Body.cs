@@ -28,8 +28,9 @@ internal static partial class BindingCodeEmitter
     private static bool EmitBodyBindingAllow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
-        var nonNullFqn = param.TypeFqn.TrimEnd('?');
-        var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
+        var nonNullFqn = param.NonNullTypeFqn;
+        var declType = $"{nonNullFqn}?";
+        var readType = param.IsNullable ? param.TypeFqn : nonNullFqn;
         var fallback = param.HasDefaultValue && param.DefaultValueLiteral is not null
             ? param.DefaultValueLiteral
             : param.IsNonNullableValueType
@@ -49,7 +50,7 @@ internal static partial class BindingCodeEmitter
         code.AppendLine("                try");
         code.AppendLine("                {");
         code.AppendLine(
-            $"                    {paramName} = await ctx.Request.ReadFromJsonAsync<{nonNullFqn}>(cancellationToken: ctx.RequestAborted);");
+            $"                    {paramName} = await ctx.Request.ReadFromJsonAsync<{readType}>(cancellationToken: ctx.RequestAborted);");
         code.AppendLine("                }");
         code.AppendLine($"                catch ({WellKnownTypes.Fqn.JsonException})");
         code.AppendLine("                {");
@@ -63,8 +64,8 @@ internal static partial class BindingCodeEmitter
     private static bool EmitBodyBindingDisallow(StringBuilder code, in EndpointParameter param, string paramName,
         string bindFailFn)
     {
-        var nonNullFqn = param.TypeFqn.TrimEnd('?');
-        var declType = param.TypeFqn.EndsWithOrdinal("?") ? param.TypeFqn : param.TypeFqn + "?";
+        var nonNullFqn = param.NonNullTypeFqn;
+        var declType = $"{nonNullFqn}?";
 
         // Disallow empty bodies — reject with 400 when empty, while allowing chunked/HTTP2 bodies where
         // ContentLength is null and IHttpRequestBodyDetectionFeature.CanHaveBody is true.
@@ -108,25 +109,9 @@ internal static partial class BindingCodeEmitter
         if (param is { IsCollection: true, CollectionItemTypeFqn: { } itemType })
         {
             var fieldNameCol = param.KeyName ?? param.Name;
-            var usesBindFailCol = false;
             code.AppendLine($"            var {paramName}Raw = form[\"{fieldNameCol}\"];");
-            code.AppendLine($"            var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
-            code.AppendLine($"            foreach (var item in {paramName}Raw)");
-            code.AppendLine("            {");
-            if (itemType.IsStringType())
-            {
-                code.Append("                if (item is { Length: > 0 } validItem) ").Append(paramName).AppendLine("List.Add(validItem);");
-            }
-            else
-            {
-                usesBindFailCol = true;
-                code.AppendLine(
-                    $"                if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
-                code.AppendLine(
-                    $"                else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
-            }
-
-            code.AppendLine("            }");
+            var usesBindFailCol = EmitCollectionParseLoop(code, "            ", in param, paramName, itemType,
+                bindFailFn, isAsync);
             var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
             code.AppendLine($"            var {paramName} = {assignment};");
             return usesBindFailCol;

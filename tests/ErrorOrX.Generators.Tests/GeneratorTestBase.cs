@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
@@ -22,6 +23,7 @@ public abstract class GeneratorTestBase
         typeof(HttpContext),
         typeof(TypedResults),
         typeof(FromBodyAttribute),
+        typeof(EmptyBodyBehavior),
         typeof(IEndpointNameMetadata),
         typeof(IServiceCollection),
         typeof(OpenApiServiceCollectionExtensions),
@@ -53,6 +55,7 @@ public abstract class GeneratorTestBase
         typeof(HttpContext),
         typeof(TypedResults),
         typeof(FromBodyAttribute),
+        typeof(EmptyBodyBehavior),
         typeof(IEndpointNameMetadata),
         typeof(IServiceCollection),
         typeof(OpenApiServiceCollectionExtensions),

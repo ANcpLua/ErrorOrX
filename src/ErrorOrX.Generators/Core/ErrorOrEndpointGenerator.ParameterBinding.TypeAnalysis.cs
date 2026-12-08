@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using ANcpLua.Roslyn.Utilities.Matching;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using SymbolMatch = ANcpLua.Roslyn.Utilities.Matching.Match;
 
 namespace ErrorOr.Generators;
@@ -45,12 +44,9 @@ public sealed partial class ErrorOrEndpointGenerator
                     if (member is IFieldSymbol { HasConstantValue: true } field &&
                         Equals(field.ConstantValue, namedArg.Value.Value))
                     {
-                        return field.Name switch
-                        {
-                            "Allow" => EmptyBodyBehavior.Allow,
-                            "Disallow" => EmptyBodyBehavior.Disallow,
-                            _ => EmptyBodyBehavior.Default
-                        };
+                        if (field.Name == "Allow") return EmptyBodyBehavior.Allow;
+                        if (field.Name == "Disallow") return EmptyBodyBehavior.Disallow;
+                        break;
                     }
                 }
             }
@@ -269,11 +265,8 @@ public sealed partial class ErrorOrEndpointGenerator
         if (arg.Kind == TypedConstantKind.Type && value is ITypeSymbol typeSymbol)
             return $"typeof({typeSymbol.GetFullyQualifiedName()})";
 
-        if (arg.Type is not null)
-            return FormatDefaultValueLiteral(value, arg.Type, isNonNullableValueType: false);
-
-        return value is string s
-            ? SymbolDisplay.FormatLiteral(s, quote: true)
+        return arg.Type is not null
+            ? FormatDefaultValueLiteral(value, arg.Type, isNonNullableValueType: false)
             : value.ToString();
     }
 
@@ -348,11 +341,8 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         type = type.UnwrapNullable();
 
-        // Primitives and enums are not complex
-        if (type.SpecialType is not SpecialType.None || type.TypeKind == TypeKind.Enum) return false;
-
-        // Well-known types (Guid, DateTime, etc.) are not complex
-        if (TryGetRoutePrimitiveKindBySymbol(type) is not null) return false;
+        // Primitives, enums, and well-known route types (Guid, DateTime, etc.) are not complex
+        if (IsPrimitiveOrWellKnownType(type)) return false;
 
         // Form file types are not complex (have special binding)
         if (ErrorOrContext.IsFormFile(type) || ErrorOrContext.IsFormFileCollection(type) ||
@@ -368,11 +358,7 @@ public sealed partial class ErrorOrEndpointGenerator
         if (ErrorOrContext.IsHttpContext(type) || ErrorOrContext.IsCancellationToken(type)) return false;
 
         // Types with TryParse or BindAsync are route-bindable, not complex
-        if (type is INamedTypeSymbol namedType && !IsPrimitiveOrWellKnownType(namedType))
-        {
-            var customBinding = DetectCustomBinding(namedType);
-            if (customBinding != CustomBindingMethod.None) return false;
-        }
+        if (DetectCustomBinding(type) != CustomBindingMethod.None) return false;
 
         // Collections of primitives are not complex
         var (isCollection, _, itemKind) = AnalyzeCollectionType(type);

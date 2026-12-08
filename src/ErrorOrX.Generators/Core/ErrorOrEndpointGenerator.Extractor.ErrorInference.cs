@@ -212,25 +212,46 @@ public sealed partial class ErrorOrEndpointGenerator
         InvocationExpressionSyntax invocation)
     {
         // Error.Custom(int type, string code, string description, Dictionary<string, object>? metadata = null)
-        // The 'code' parameter (second arg) is what we want for deduplication
+        // Resolve both positional and named arguments (e.g. Error.Custom(code: "X", type: 422, description: "..."))
         var args = invocation.ArgumentList.Arguments;
         if (args.Count < 2) return null;
 
-        // Try to extract the HTTP status code (first argument) when it is a compile-time constant in 100..599
+        ExpressionSyntax? typeExpr = null;
+        ExpressionSyntax? codeExpr = null;
+        for (var i = 0; i < args.Count; i++)
+        {
+            var arg = args[i];
+            if (arg.NameColon is { Name.Identifier.Text: var named })
+            {
+                if (named == "type") typeExpr = arg.Expression;
+                else if (named == "code") codeExpr = arg.Expression;
+            }
+            else if (i == 0 && typeExpr is null)
+            {
+                typeExpr = arg.Expression;
+            }
+            else if (i == 1 && codeExpr is null)
+            {
+                codeExpr = arg.Expression;
+            }
+        }
+
+        if (codeExpr is null) return null;
+
+        // Only HTTP error status codes (4xx/5xx) are recorded as ProblemDetails statuses.
         int? httpStatusCode = null;
-        var typeConstant = semanticModel.GetConstantValue(args[0].Expression);
-        if (typeConstant is { HasValue: true, Value: int statusCode and >= 100 and <= 599 })
-            httpStatusCode = statusCode;
+        if (typeExpr is not null)
+        {
+            var typeConstant = semanticModel.GetConstantValue(typeExpr);
+            if (typeConstant is { HasValue: true, Value: int statusCode and >= 400 and <= 599 })
+                httpStatusCode = statusCode;
+        }
 
-        // Try to extract the 'code' (second argument)
-        var codeArg = args[1].Expression;
         string? errorCode = null;
-
-        // Try constant folding
-        var constantValue = semanticModel.GetConstantValue(codeArg);
+        var constantValue = semanticModel.GetConstantValue(codeExpr);
         if (constantValue is { HasValue: true, Value: string codeStr })
             errorCode = codeStr;
-        else if (codeArg is LiteralExpressionSyntax { Token.Value: string literalStr }) errorCode = literalStr;
+        else if (codeExpr is LiteralExpressionSyntax { Token.Value: string literalStr }) errorCode = literalStr;
 
         // Pattern matching establishes non-null for compiler
         if (errorCode is not { Length: > 0 } code) return null;

@@ -135,7 +135,7 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Body_ValueType_Struct_Binds_Correctly()
+    public async Task Body_ValueType_Struct_And_NullableStruct_JsonNull_Bind_Correctly()
     {
         var ct = TestContext.Current.CancellationToken;
         using var content = new UnknownLengthJsonContent(new PointStruct(3, 7));
@@ -143,6 +143,11 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<string>(ct)).Should().Be("3,7");
+
+        using var jsonNull = new StringContent("null", Encoding.UTF8, "application/json");
+        var nullResp = await Client.PostAsync("/parity/body-struct-nullable", jsonNull, ct);
+        nullResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await nullResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("null");
     }
 
     [Fact]

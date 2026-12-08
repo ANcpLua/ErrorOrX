@@ -109,8 +109,8 @@ HasBody: true,
 
         if (!canUseUnion)
         {
-            return BuildFallbackResult(inferredErrorTypeNames, inferredCustomErrors, declaredProducesErrors,
-                hasBodyBinding, in middleware, hasValidationError);
+            return BuildFallbackResult(includedStatuses, inferredCustomErrors, declaredProducesErrors,
+                hasValidationError);
         }
 
         // 6. Sort by status code (2xx, then 4xx, then 5xx) for consistent OpenAPI output
@@ -240,86 +240,33 @@ CanUseUnion: true,
     }
 
     private static UnionTypeResult BuildFallbackResult(
-        EquatableArray<string> inferredErrorTypeNames,
+        HashSet<int> includedStatuses,
         EquatableArray<CustomErrorInfo> inferredCustomErrors,
         EquatableArray<ProducesErrorInfo> declaredProducesErrors,
-        bool hasBodyBinding,
-        in MiddlewareInfo middleware = default,
-        bool hasValidationError = false)
+        bool hasValidationError)
     {
-        var allStatuses = new HashSet<int>
+        if (!inferredCustomErrors.IsDefaultOrEmpty)
         {
-            400, // Always include binding failure
-            500  // Always include InternalServerError safety net (matches ToProblem fallback)
-        };
+            foreach (var custom in inferredCustomErrors.AsImmutableArray())
+            {
+                if (custom.HttpStatusCode is >= 400 and <= 599)
+                    includedStatuses.Add(custom.HttpStatusCode.Value);
+            }
+        }
 
-        if (hasBodyBinding) allStatuses.Add(415);
-
-        CollectInferredErrorStatuses(inferredErrorTypeNames, allStatuses);
-        CollectCustomErrorStatuses(inferredCustomErrors, allStatuses);
-        CollectDeclaredErrorStatuses(declaredProducesErrors, allStatuses);
-        CollectMiddlewareStatuses(in middleware, allStatuses);
+        if (!declaredProducesErrors.IsDefaultOrEmpty)
+        {
+            foreach (var pe in declaredProducesErrors.AsImmutableArray())
+            {
+                if (pe.StatusCode >= 400)
+                    includedStatuses.Add(pe.StatusCode);
+            }
+        }
 
         return new UnionTypeResult(
-CanUseUnion: false,
+            CanUseUnion: false,
             WellKnownTypes.Fqn.Result,
-            new EquatableArray<int>([.. allStatuses.OrderBy(static x => x)]),
+            new EquatableArray<int>([.. includedStatuses.Where(static s => s >= 400).OrderBy(static x => x)]),
             hasValidationError);
-    }
-
-    private static void CollectCustomErrorStatuses(
-        EquatableArray<CustomErrorInfo> inferredCustomErrors,
-        HashSet<int> allStatuses)
-    {
-        if (inferredCustomErrors.IsDefaultOrEmpty) return;
-
-        foreach (var custom in inferredCustomErrors.AsImmutableArray())
-        {
-            if (custom.HttpStatusCode is >= 100 and <= 599)
-                allStatuses.Add(custom.HttpStatusCode.Value);
-        }
-    }
-
-    /// <summary>
-    ///     Collects HTTP status codes from middleware attributes.
-    /// </summary>
-    private static void CollectMiddlewareStatuses(
-        in MiddlewareInfo middleware,
-        HashSet<int> allStatuses)
-    {
-        if (middleware is { RequiresAuthorization: true, AllowAnonymous: false })
-        {
-            allStatuses.Add(401);
-            allStatuses.Add(403);
-        }
-
-        if (middleware is { EnableRateLimiting: true, DisableRateLimiting: false }) allStatuses.Add(429);
-    }
-
-    /// <summary>
-    ///     Collects HTTP status codes from inferred error type names.
-    /// </summary>
-    private static void CollectInferredErrorStatuses(
-        EquatableArray<string> inferredErrorTypeNames,
-        HashSet<int> allStatuses)
-    {
-        if (inferredErrorTypeNames.IsDefaultOrEmpty) return;
-
-        var array = inferredErrorTypeNames.AsImmutableArray();
-        foreach (var errorTypeName in array.Distinct())
-            allStatuses.Add(ErrorMapping.GetStatusCode(errorTypeName));
-    }
-
-    /// <summary>
-    ///     Collects HTTP status codes from declared ProducesError attributes.
-    /// </summary>
-    private static void CollectDeclaredErrorStatuses(
-        EquatableArray<ProducesErrorInfo> declaredProducesErrors,
-        HashSet<int> allStatuses)
-    {
-        if (declaredProducesErrors.IsDefaultOrEmpty) return;
-
-        foreach (var pe in declaredProducesErrors)
-            allStatuses.Add(pe.StatusCode);
     }
 }

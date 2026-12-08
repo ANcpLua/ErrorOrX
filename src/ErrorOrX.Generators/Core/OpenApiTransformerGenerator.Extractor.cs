@@ -163,40 +163,17 @@ public sealed partial class OpenApiTransformerGenerator
                 // Explicit attribute wins
                 name = explicitName ?? param.Name;
                 location = explicitLocation;
-                if (location == "path")
-                {
-                    required = true;
-                    foreach (var rp in routeParams)
-                    {
-                        if (string.Equals(rp.Name, name, StringComparison.OrdinalIgnoreCase) && rp.IsOptional)
-                        {
-                            required = false;
-                            break;
-                        }
-                    }
-                }
-                else
-                {
-                    required = param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
-                               !param.HasExplicitDefaultValue;
-                }
+                required = location == "path"
+                    ? !IsOptionalRouteParameter(routeParams, name)
+                    : param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
+                      !param.HasExplicitDefaultValue;
             }
             else if (routeParamNames.Contains(param.Name))
             {
                 // Route parameter
                 name = param.Name;
                 location = "path";
-                required = true;
-
-                // Check if optional in route template
-                foreach (var rp in routeParams)
-                {
-                    if (string.Equals(rp.Name, param.Name, StringComparison.OrdinalIgnoreCase) && rp.IsOptional)
-                    {
-                        required = false;
-                        break;
-                    }
-                }
+                required = !IsOptionalRouteParameter(routeParams, param.Name);
             }
             else if (IsPrimitiveType(typeFqn) || param.Type.UnwrapNullable().TypeKind == TypeKind.Enum)
             {
@@ -217,6 +194,17 @@ public sealed partial class OpenApiTransformerGenerator
         }
 
         return [.. parameters];
+    }
+
+    private static bool IsOptionalRouteParameter(ImmutableArray<RouteParameterInfo> routeParams, string name)
+    {
+        foreach (var rp in routeParams)
+        {
+            if (string.Equals(rp.Name, name, StringComparison.OrdinalIgnoreCase) && rp.IsOptional)
+                return true;
+        }
+
+        return false;
     }
 
     private static bool IsSkippedParameterType(IParameterSymbol param, string typeFqn)

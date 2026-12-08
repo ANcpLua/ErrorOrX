@@ -591,5 +591,66 @@ public class ResultsUnionTypeBuilderTests : GeneratorTestBase
         generated.Should().NotContain("static global::Microsoft.AspNetCore.Http.HttpResults.Results<");
     }
 
+    [Fact]
+    public async Task CustomError_NamedArguments_ExtractStatus_And_IgnoreNonErrorStatuses()
+    {
+        const string Source = """
+                              using ErrorOr;
+
+                              public static class CustomApi
+                              {
+                                  [Get("/custom/{mode}")]
+                                  public static ErrorOr<string> Handle(int mode) =>
+                                      mode switch
+                                      {
+                                          1 => Error.Custom(code: "Order.Empty", type: 422, description: "Item required"),
+                                          2 => Error.Custom(200, "NonError.Code", "Should not collide with 200"),
+                                          _ => "ok"
+                                      };
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("ProducesResponseTypeMetadata(422, typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails)");
+        generated.Should().NotContain("ProducesResponseTypeMetadata(200, typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails)");
+    }
+
+    [Fact]
+    public async Task Validated_Body_With_AllowEmptyBody_Guards_Null_Before_Validation()
+    {
+        const string Source = """
+                              using System.ComponentModel.DataAnnotations;
+                              using System.Text.Json.Serialization;
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Http;
+                              using Microsoft.AspNetCore.Mvc;
+                              using Microsoft.AspNetCore.Mvc.ModelBinding;
+
+                              public sealed record CreateItem([property: Required] string Name);
+
+                              public static class ItemsApi
+                              {
+                                  [Post("/items")]
+                                  public static ErrorOr<string> Create(
+                                      [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateItem item)
+                                      => item?.Name ?? "empty";
+                              }
+
+                              [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+                              [JsonSerializable(typeof(CreateItem))]
+                              [JsonSerializable(typeof(ProblemDetails))]
+                              [JsonSerializable(typeof(HttpValidationProblemDetails))]
+                              internal partial class TestJsonContext : JsonSerializerContext { }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Compiles();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("if (p0 is not null)");
+    }
+
     #endregion
 }

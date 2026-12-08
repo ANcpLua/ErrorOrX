@@ -36,25 +36,8 @@ internal static partial class BindingCodeEmitter
         string queryKey, string itemType, string bindFailFn, bool isAsync)
     {
         code.AppendLine($"            var {paramName}Raw = ctx.Request.Query[\"{queryKey}\"];");
-        code.AppendLine($"            var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
-        code.AppendLine($"            foreach (var item in {paramName}Raw)");
-        code.AppendLine("            {");
-
-        var usesBindFail = false;
-        if (itemType.IsStringType())
-        {
-            code.Append("                if (item is { Length: > 0 } validItem) ").Append(paramName).AppendLine("List.Add(validItem);");
-        }
-        else
-        {
-            usesBindFail = true;
-            code.AppendLine(
-                $"                if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
-            code.AppendLine(
-                $"                else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
-        }
-
-        code.AppendLine("            }");
+        var usesBindFail = EmitCollectionParseLoop(code, "            ", in param, paramName, itemType, bindFailFn,
+            isAsync);
         var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
         code.AppendLine($"            var {paramName} = {assignment};");
         return usesBindFail;
@@ -130,27 +113,8 @@ internal static partial class BindingCodeEmitter
             code.AppendLine("            }");
             code.AppendLine("            else");
             code.AppendLine("            {");
-            code.AppendLine($"                var {paramName}List = new {WellKnownTypes.Fqn.List}<{itemType}>();");
-            code.AppendLine($"                foreach (var item in {paramName}Raw)");
-            code.AppendLine("                {");
-            if (itemType.IsStringType())
-            {
-                // Empty header values are dropped (BCL convention for HTTP collections); non-empty
-                // strings always succeed because the type IS string. No failure mode for strings.
-                code.Append("                    if (item is { Length: > 0 } validItem) ").Append(paramName).AppendLine("List.Add(validItem);");
-            }
-            else
-            {
-                // Mirror EmitCollectionQueryBinding (line 52-55) — silently dropping non-empty
-                // unparseable header items hid bad input. Non-empty + unparseable → BindFail.
-                // Empty items still drop (BCL convention, same as query).
-                usesBindFail = true;
-                code.AppendLine(
-                    $"                    if ({GetTryParseExpression(itemType, "item", "parsedItem", isEnum: param.IsCollectionItemEnum)}) {paramName}List.Add(parsedItem);");
-                code.AppendLine(
-                    $"                    else if (!string.IsNullOrEmpty(item)) {FormatInlineBindFail(bindFailFn, param.Name, "has invalid item format", isAsync)}");
-            }
-            code.AppendLine("                }");
+            usesBindFail |= EmitCollectionParseLoop(code, "                ", in param, paramName, itemType,
+                bindFailFn, isAsync);
             var assignment = FormatCollectionAssignment(param.TypeFqn, itemType, $"{paramName}List");
             code.AppendLine($"                {paramName} = {assignment};");
         }

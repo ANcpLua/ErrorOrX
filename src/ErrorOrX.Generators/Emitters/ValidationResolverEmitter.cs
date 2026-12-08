@@ -60,7 +60,7 @@ internal static class ValidationResolverEmitter
             {
                 if (!param.RequiresValidation || param.ValidatableProperties.IsDefaultOrEmpty) continue;
 
-                var nonNullFqn = param.TypeFqn.TrimEnd('?');
+                var nonNullFqn = param.NonNullTypeFqn;
                 if (seen.Add(nonNullFqn))
                     types.Add(new ValidatableTypeDescriptor(nonNullFqn, param.ValidatableProperties));
             }

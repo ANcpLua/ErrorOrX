@@ -94,12 +94,13 @@ public sealed partial class ErrorOrEndpointGenerator
             foreach (var p in ep.EnumerateAllParameters())
             {
                 if (p.Source == ParameterSource.Body)
-                    types.Add(p.TypeFqn.TrimEnd('?'));
+                    types.Add(p.NonNullTypeFqn);
             }
 
-            if (ep.Sse is { IsSse: true, SseItemTypeFqn: not null })
+            if (ep.Sse.IsSse)
             {
-                types.Add(ep.Sse.SseItemTypeFqn.TrimEnd('?'));
+                if (ep.Sse.SseItemTypeFqn is { } sseItemFqn)
+                    types.Add(sseItemFqn.TrimEnd('?'));
             }
             else
             {

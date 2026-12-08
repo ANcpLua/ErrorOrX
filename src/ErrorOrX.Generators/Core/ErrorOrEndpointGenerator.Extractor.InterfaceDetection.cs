@@ -98,8 +98,8 @@ public sealed partial class ErrorOrEndpointGenerator
             }
             else
             {
-                // Custom error with explicit HTTP status code
-                var httpStatusCode = intValue is >= 100 and <= 599 ? intValue : (int?)null;
+                // Custom error with explicit HTTP error status code (4xx/5xx)
+                var httpStatusCode = intValue is >= 400 and <= 599 ? intValue : (int?)null;
                 if (seenCustomCodes.Add(errorCode))
                     customErrors.Add(new CustomErrorInfo(errorCode, httpStatusCode));
             }

@@ -45,18 +45,16 @@ internal static partial class BindingCodeEmitter
 
     private static bool EmitServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
-        var nonNullFqn = param.TypeFqn.TrimEnd('?');
         var method = param.IsNullable || param.HasDefaultValue ? "GetService" : "GetRequiredService";
-        code.AppendLine($"            var {paramName} = ctx.RequestServices.{method}<{nonNullFqn}>();");
+        code.AppendLine($"            var {paramName} = ctx.RequestServices.{method}<{param.NonNullTypeFqn}>();");
         return false;
     }
 
     private static bool EmitKeyedServiceBinding(StringBuilder code, in EndpointParameter param, string paramName)
     {
-        var nonNullFqn = param.TypeFqn.TrimEnd('?');
         var method = param.IsNullable || param.HasDefaultValue ? "GetKeyedService" : "GetRequiredKeyedService";
         code.AppendLine(
-            $"            var {paramName} = ctx.RequestServices.{method}<{nonNullFqn}>({param.KeyName});");
+            $"            var {paramName} = ctx.RequestServices.{method}<{param.NonNullTypeFqn}>({param.KeyName});");
         return false;
     }
 
