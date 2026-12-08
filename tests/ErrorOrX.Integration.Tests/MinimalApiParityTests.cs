@@ -371,6 +371,25 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         problem.Title.Should().Be("Order.Unprocessable");
     }
 
+    [Fact]
+    public async Task CrossFile_Inference_HandlerReturnsError_And_ProducesError400_Work_At_Runtime()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var crossMissing = await Client.GetAsync("/parity/cross-file/0", ct);
+        crossMissing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var crossOk = await Client.GetAsync("/parity/cross-file/7", ct);
+        crossOk.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await crossOk.Content.ReadFromJsonAsync<string>(ct)).Should().Be("found-7");
+
+        var handlerDeclared = await Client.GetAsync("/parity/handler-returns-error?fail=true", ct);
+        handlerDeclared.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var produces400 = await Client.GetAsync("/parity/produces-error-400?fail=true", ct);
+        produces400.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     private sealed class UnknownLengthJsonContent : HttpContent
     {
         private readonly byte[] _bytes;

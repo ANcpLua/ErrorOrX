@@ -38,7 +38,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
     {
         var endpoints = GeneratedEndpoints();
 
-        endpoints.Should().HaveCount(25);
+        endpoints.Should().HaveCount(28);
         foreach (var endpoint in endpoints)
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
@@ -106,6 +106,13 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         var customErr = descriptions.Single(static d => d.RelativePath == "parity/custom-error");
         customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 422 && r.Type == typeof(ProblemDetails));
         customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 500 && r.Type == typeof(ProblemDetails));
+
+        // Cross-file error inference and handler-level [ReturnsError] expose 404 in OpenAPI metadata.
+        var crossFile = descriptions.Single(static d => d.RelativePath == "parity/cross-file/{id:int}");
+        crossFile.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 404 && r.Type == typeof(ProblemDetails));
+
+        var handlerDeclared = descriptions.Single(static d => d.RelativePath == "parity/handler-returns-error");
+        handlerDeclared.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 404 && r.Type == typeof(ProblemDetails));
     }
 
     [Fact]

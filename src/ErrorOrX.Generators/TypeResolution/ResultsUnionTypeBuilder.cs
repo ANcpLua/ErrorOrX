@@ -99,7 +99,7 @@ HasBody: true,
         // 3. Built-in ErrorTypes (mapped to static BCL types)
         var hasCustom = AddInferredErrorOutcomes(errorTypeNamesArray, unionEntries, includedStatuses) ||
                         !inferredCustomErrors.IsDefaultOrEmpty ||
-                        AddDeclaredErrorOutcomes(declaredProducesErrors, includedStatuses);
+                        !declaredProducesErrors.IsDefaultOrEmpty;
 
         // 4. Middleware-induced status codes (401/403 for auth, 429 for rate limiting)
         AddMiddlewareOutcomes(in middleware, unionEntries, includedStatuses);
@@ -237,21 +237,6 @@ CanUseUnion: true,
             unionEntries.Add((entry.StatusCode, entry.TypeFqn));
             includedStatuses.Add(entry.StatusCode);
         }
-    }
-
-    private static bool AddDeclaredErrorOutcomes(
-        EquatableArray<ProducesErrorInfo> declaredProducesErrors,
-        HashSet<int> includedStatuses)
-    {
-        if (declaredProducesErrors.IsDefaultOrEmpty) return false;
-
-        foreach (var producesError in declaredProducesErrors)
-        {
-            if (!includedStatuses.Contains(producesError.StatusCode))
-                return true; // Found a status code not in our static union mapping
-        }
-
-        return false;
     }
 
     private static UnionTypeResult BuildFallbackResult(

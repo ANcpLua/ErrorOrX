@@ -39,6 +39,7 @@ public sealed class IntegrationTestApp
         services.AddEndpointsApiExplorer();
         services.AddKeyedSingleton<IKeyedTestService>(ServiceTier.Primary, new KeyedTestService("primary"));
         services.AddSingleton<ICustomErrorService, CustomErrorService>();
+        services.AddSingleton<IDeclaredErrorService, DeclaredErrorService>();
 
         services.AddErrorOrEndpoints();
     }
@@ -156,6 +157,26 @@ public static class TestEndpoints
     public static ErrorOr<string> CustomError(ICustomErrorService service, bool fail = false)
     {
         return service.Process(fail);
+    }
+
+    [Get("/parity/cross-file/{id:int}")]
+    public static ErrorOr<string> CrossFileLookup(int id)
+    {
+        return CrossFileErrorHelpers.Lookup(id);
+    }
+
+    [Get("/parity/handler-returns-error")]
+    [ReturnsError(ErrorType.NotFound, "Declared.NotFound")]
+    public static ErrorOr<string> HandlerReturnsError(IDeclaredErrorService service, bool fail = false)
+    {
+        return service.GetNotFound(fail);
+    }
+
+    [Get("/parity/produces-error-400")]
+    [ProducesError(400, "BadRequest")]
+    public static ErrorOr<string> ProducesError400(IDeclaredErrorService service, bool fail = false)
+    {
+        return service.GetValidation(fail);
     }
 
     [Get("/parity/query-int")]
@@ -282,6 +303,21 @@ public sealed class CustomErrorService : ICustomErrorService
 {
     public ErrorOr<string> Process(bool fail) =>
         fail ? Error.Custom(422, "Order.Unprocessable", "Order cannot be processed") : "ok";
+}
+
+public interface IDeclaredErrorService
+{
+    ErrorOr<string> GetNotFound(bool fail);
+    ErrorOr<string> GetValidation(bool fail);
+}
+
+public sealed class DeclaredErrorService : IDeclaredErrorService
+{
+    public ErrorOr<string> GetNotFound(bool fail) =>
+        fail ? Error.NotFound("Declared.NotFound", "Declared missing") : "ok";
+
+    public ErrorOr<string> GetValidation(bool fail) =>
+        fail ? Error.Validation("Field.Invalid", "Field is invalid") : "ok";
 }
 
 public readonly record struct CustomCode(string Value)

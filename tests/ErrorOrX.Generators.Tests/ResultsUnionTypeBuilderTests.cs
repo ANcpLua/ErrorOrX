@@ -529,5 +529,67 @@ public class ResultsUnionTypeBuilderTests : GeneratorTestBase
         generated.Should().Contain("ProducesResponseTypeMetadata(500,");
     }
 
+    [Fact]
+    public async Task HandlerLevel_ReturnsError_And_InterfaceCustomReturnsError_Emit_Expected_Metadata()
+    {
+        const string Source = """
+                              using ErrorOr;
+
+                              public interface IOrdersService
+                              {
+                                  ErrorOr<string> Get(int id);
+
+                                  [ReturnsError(422, "Order.Unprocessable")]
+                                  ErrorOr<string> Submit(int id);
+                              }
+
+                              public static class OrdersApi
+                              {
+                                  [Get("/orders/{id}")]
+                                  [ReturnsError(ErrorType.NotFound, "Order.NotFound")]
+                                  public static ErrorOr<string> Get(int id, IOrdersService svc) => svc.Get(id);
+
+                                  [Post("/orders/{id}/submit")]
+                                  public static ErrorOr<string> Submit(int id, IOrdersService svc) => svc.Submit(id);
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        // No EOE024 on Get (handler-level [ReturnsError] satisfies documentation); Submit reports EOE022 for custom 422.
+        result.Diagnostics.Should().NotContain(static d => d.Id == "EOE024");
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("case global::ErrorOr.ErrorType.NotFound:");
+        generated.Should().Contain("ProducesResponseTypeMetadata(404,");
+        generated.Should().Contain("ProducesResponseTypeMetadata(422,");
+    }
+
+    [Fact]
+    public async Task ProducesError400_Uses_ToProblem_Fallback_Instead_Of_Empty_Fail_Switch()
+    {
+        const string Source = """
+                              using ErrorOr;
+
+                              public interface ICheckService
+                              {
+                                  ErrorOr<string> Check();
+                              }
+
+                              public static class CheckApi
+                              {
+                                  [Get("/check")]
+                                  [ProducesError(400, "BadRequest")]
+                                  public static ErrorOr<string> Check(ICheckService svc) => svc.Check();
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("ToProblem(failure.Errors)");
+        generated.Should().NotContain("static global::Microsoft.AspNetCore.Http.HttpResults.Results<");
+    }
+
     #endregion
 }

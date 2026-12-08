@@ -30,7 +30,7 @@ public sealed partial class ErrorOrEndpointGenerator
         if (GetMethodBody(method) is not { } body) return (default, default);
 
         var methodName = method.Name;
-        var (errorTypeNames, customErrors) = CollectErrorTypes(ctx.SemanticModel, body, diagnostics,
+        var (errorTypeNames, customErrors) = CollectErrorTypes(ctx.SemanticModel, method, body, diagnostics,
             methodName,
             hasExplicitProducesError);
         return (ToSortedErrorArray(errorTypeNames), new EquatableArray<CustomErrorInfo>([.. customErrors]));
@@ -52,6 +52,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
     private static (HashSet<string> ErrorTypeNames, List<CustomErrorInfo> CustomErrors) CollectErrorTypes(
         SemanticModel semanticModel,
+        ISymbol method,
         SyntaxNode body,
         ImmutableArray<DiagnosticInfo>.Builder diagnostics,
         string endpointMethodName,
@@ -61,8 +62,9 @@ public sealed partial class ErrorOrEndpointGenerator
         var customErrors = new List<CustomErrorInfo>();
         var visitedSymbols = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var seenCustomCodes = new HashSet<string>(StringComparer.Ordinal);
+        var hasHandlerReturnsError = TryExtractReturnsErrorAttributes(method, set, customErrors, seenCustomCodes);
         CollectErrorTypesRecursive(semanticModel, body, set, customErrors, visitedSymbols, seenCustomCodes,
-            diagnostics, endpointMethodName, hasExplicitProducesError);
+            diagnostics, endpointMethodName, hasExplicitProducesError || hasHandlerReturnsError);
         return (set, customErrors);
     }
 
@@ -127,7 +129,10 @@ public sealed partial class ErrorOrEndpointGenerator
             var bodyToScan = GetBodyToScan(reference.GetSyntax());
             if (bodyToScan is not null)
             {
-                CollectErrorTypesRecursive(semanticModel, bodyToScan, errorTypeNames, customErrors,
+                var targetModel = bodyToScan.SyntaxTree == semanticModel.SyntaxTree
+                    ? semanticModel
+                    : semanticModel.Compilation.GetSemanticModel(bodyToScan.SyntaxTree);
+                CollectErrorTypesRecursive(targetModel, bodyToScan, errorTypeNames, customErrors,
                     visitedSymbols, seenCustomCodes, diagnostics, endpointMethodName,
                     hasExplicitProducesError);
             }

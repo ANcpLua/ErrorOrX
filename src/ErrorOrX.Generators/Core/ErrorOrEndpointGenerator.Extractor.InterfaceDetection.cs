@@ -99,7 +99,9 @@ public sealed partial class ErrorOrEndpointGenerator
             else
             {
                 // Custom error with explicit HTTP status code
-                if (seenCustomCodes.Add(errorCode)) customErrors.Add(new CustomErrorInfo(errorCode));
+                var httpStatusCode = intValue is >= 100 and <= 599 ? intValue : (int?)null;
+                if (seenCustomCodes.Add(errorCode))
+                    customErrors.Add(new CustomErrorInfo(errorCode, httpStatusCode));
             }
 
             foundAny = true;
