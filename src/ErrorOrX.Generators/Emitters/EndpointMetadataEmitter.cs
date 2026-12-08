@@ -86,25 +86,6 @@ internal static class EndpointMetadataEmitter
     /// </remarks>
     private static void EmitProducesMetadata(StringBuilder code, in EndpointDescriptor ep, string indent)
     {
-        // SSE endpoints have special content type
-        if (ep.Sse.IsSse)
-        {
-            code.Append(indent)
-                .Append(".WithMetadata(new ")
-                .Append(WellKnownTypes.Fqn.ProducesResponseTypeMetadata)
-                .Append("(200, typeof(")
-                .Append(ep.Sse.SseItemTypeFqn is { } itemFqn
-                    ? $"global::System.Net.ServerSentEvents.SseItem<{itemFqn}>"
-                    : "void")
-                .AppendLine("), new[] { \"text/event-stream\" }))");
-            return;
-        }
-
-        var successInfo = ResultsUnionTypeBuilder.GetSuccessResponseInfo(
-            ep.SuccessTypeFqn,
-            ep.SuccessKind,
-            ep.IsAcceptedResponse);
-
         var hasBodyBinding = ep.HasBodyOrFormBinding;
 
         var unionResult = ResultsUnionTypeBuilder.ComputeReturnType(
@@ -118,10 +99,30 @@ internal static class EndpointMetadataEmitter
             ep.Middleware,
             ep.HasParameterValidation);
 
-        // Success response
-        EmitProducesMetadataLine(code, indent, successInfo.StatusCode,
-            successInfo.HasBody ? ep.SuccessTypeFqn : null,
-            WellKnownTypes.Constants.ContentTypeJson);
+        if (ep.Sse.IsSse)
+        {
+            // SSE endpoints stream 200 text/event-stream on success and still return ProblemDetails on error.
+            code.Append(indent)
+                .Append(".WithMetadata(new ")
+                .Append(WellKnownTypes.Fqn.ProducesResponseTypeMetadata)
+                .Append("(200, typeof(")
+                .Append(ep.Sse.SseItemTypeFqn is { } itemFqn
+                    ? $"global::System.Net.ServerSentEvents.SseItem<{itemFqn.TrimEnd('?')}>"
+                    : "void")
+                .AppendLine("), new[] { \"text/event-stream\" }))");
+        }
+        else
+        {
+            var successInfo = ResultsUnionTypeBuilder.GetSuccessResponseInfo(
+                ep.SuccessTypeFqn,
+                ep.SuccessKind,
+                ep.IsAcceptedResponse);
+
+            // Success response
+            EmitProducesMetadataLine(code, indent, successInfo.StatusCode,
+                successInfo.HasBody ? ep.SuccessTypeFqn.TrimEnd('?') : null,
+                WellKnownTypes.Constants.ContentTypeJson);
+        }
 
         // Error responses. 400 is ValidationProblem (HttpValidationProblemDetails) when the endpoint can report
         // validation errors and BadRequest<ProblemDetails> otherwise, the same choice BindFail and the union make.

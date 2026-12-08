@@ -211,6 +211,12 @@ public sealed partial class ErrorOrEndpointGenerator
         var args = invocation.ArgumentList.Arguments;
         if (args.Count < 2) return null;
 
+        // Try to extract the HTTP status code (first argument) when it is a compile-time constant in 100..599
+        int? httpStatusCode = null;
+        var typeConstant = semanticModel.GetConstantValue(args[0].Expression);
+        if (typeConstant is { HasValue: true, Value: int statusCode and >= 100 and <= 599 })
+            httpStatusCode = statusCode;
+
         // Try to extract the 'code' (second argument)
         var codeArg = args[1].Expression;
         string? errorCode = null;
@@ -224,7 +230,7 @@ public sealed partial class ErrorOrEndpointGenerator
         // Pattern matching establishes non-null for compiler
         if (errorCode is not { Length: > 0 } code) return null;
 
-        return new CustomErrorInfo(code);
+        return new CustomErrorInfo(code, httpStatusCode);
     }
 
     private static bool IsErrorFactoryInvocation(

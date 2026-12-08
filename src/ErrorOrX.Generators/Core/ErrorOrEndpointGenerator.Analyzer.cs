@@ -31,15 +31,25 @@ public sealed partial class ErrorOrEndpointGenerator
                     bodyTypes[bodyTypeFqn] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
             }
 
-            if (!string.IsNullOrEmpty(ep.SuccessTypeFqn))
+            if (ep.Sse.IsSse)
+            {
+                if (ep.Sse.SseItemTypeFqn is { } sseItemFqn)
+                {
+                    var normalizedItem = sseItemFqn.TrimEnd('?');
+                    if (!responseTypes.ContainsKey(normalizedItem))
+                        responseTypes[normalizedItem] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
+                }
+            }
+            else if (!string.IsNullOrEmpty(ep.SuccessTypeFqn))
             {
                 var successInfo = ResultsUnionTypeBuilder.GetSuccessResponseInfo(
                     ep.SuccessTypeFqn,
                     ep.SuccessKind,
                     ep.IsAcceptedResponse);
 
-                if (successInfo.HasBody && !responseTypes.ContainsKey(ep.SuccessTypeFqn))
-                    responseTypes[ep.SuccessTypeFqn] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
+                var normalizedSuccess = ep.SuccessTypeFqn.TrimEnd('?');
+                if (successInfo.HasBody && !responseTypes.ContainsKey(normalizedSuccess))
+                    responseTypes[normalizedSuccess] = new TypeOrigin(ep.HandlerMethodName, ep.HandlerLocation);
             }
         }
 
@@ -140,6 +150,9 @@ public sealed partial class ErrorOrEndpointGenerator
     {
         foreach (var ep in endpoints)
         {
+            // SSE endpoints always return IResult (TypedResults.ServerSentEvents) and never use Results<...>.
+            if (ep.Sse.IsSse) continue;
+
             // Count possible response types:
             // 1. Success type (1)
             // 2. BadRequest for binding (1)

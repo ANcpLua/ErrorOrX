@@ -4,7 +4,8 @@ namespace ErrorOr.Generators;
 ///     Represents a custom error detected via Error.Custom() call.
 /// </summary>
 internal readonly record struct CustomErrorInfo(
-    string ErrorCode);
+    string ErrorCode,
+    int? HttpStatusCode = null);
 
 /// <summary>
 ///     Represents a [ProducesError] attribute on an endpoint method.

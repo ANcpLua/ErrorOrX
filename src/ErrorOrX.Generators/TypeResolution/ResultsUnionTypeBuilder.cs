@@ -109,8 +109,8 @@ HasBody: true,
 
         if (!canUseUnion)
         {
-            return BuildFallbackResult(inferredErrorTypeNames, declaredProducesErrors, in middleware,
-                hasValidationError);
+            return BuildFallbackResult(inferredErrorTypeNames, inferredCustomErrors, declaredProducesErrors,
+                hasBodyBinding, in middleware, hasValidationError);
         }
 
         // 6. Sort by status code (2xx, then 4xx, then 5xx) for consistent OpenAPI output
@@ -256,16 +256,22 @@ CanUseUnion: true,
 
     private static UnionTypeResult BuildFallbackResult(
         EquatableArray<string> inferredErrorTypeNames,
+        EquatableArray<CustomErrorInfo> inferredCustomErrors,
         EquatableArray<ProducesErrorInfo> declaredProducesErrors,
+        bool hasBodyBinding,
         in MiddlewareInfo middleware = default,
         bool hasValidationError = false)
     {
         var allStatuses = new HashSet<int>
         {
-            400
-        }; // Always include binding failure
+            400, // Always include binding failure
+            500  // Always include InternalServerError safety net (matches ToProblem fallback)
+        };
+
+        if (hasBodyBinding) allStatuses.Add(415);
 
         CollectInferredErrorStatuses(inferredErrorTypeNames, allStatuses);
+        CollectCustomErrorStatuses(inferredCustomErrors, allStatuses);
         CollectDeclaredErrorStatuses(declaredProducesErrors, allStatuses);
         CollectMiddlewareStatuses(in middleware, allStatuses);
 
@@ -274,6 +280,19 @@ CanUseUnion: false,
             WellKnownTypes.Fqn.Result,
             new EquatableArray<int>([.. allStatuses.OrderBy(static x => x)]),
             hasValidationError);
+    }
+
+    private static void CollectCustomErrorStatuses(
+        EquatableArray<CustomErrorInfo> inferredCustomErrors,
+        HashSet<int> allStatuses)
+    {
+        if (inferredCustomErrors.IsDefaultOrEmpty) return;
+
+        foreach (var custom in inferredCustomErrors.AsImmutableArray())
+        {
+            if (custom.HttpStatusCode is >= 100 and <= 599)
+                allStatuses.Add(custom.HttpStatusCode.Value);
+        }
     }
 
     /// <summary>

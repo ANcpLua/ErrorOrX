@@ -99,7 +99,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
             if (ep.Sse is { IsSse: true, SseItemTypeFqn: not null })
             {
-                types.Add(ep.Sse.SseItemTypeFqn);
+                types.Add(ep.Sse.SseItemTypeFqn.TrimEnd('?'));
             }
             else
             {
@@ -107,7 +107,7 @@ public sealed partial class ErrorOrEndpointGenerator
                     ep.SuccessTypeFqn,
                     ep.SuccessKind,
                     ep.IsAcceptedResponse);
-                if (successInfo.HasBody) types.Add(ep.SuccessTypeFqn);
+                if (successInfo.HasBody) types.Add(ep.SuccessTypeFqn.TrimEnd('?'));
             }
         }
 

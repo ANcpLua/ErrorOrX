@@ -441,5 +441,93 @@ public class ResultsUnionTypeBuilderTests : GeneratorTestBase
         statusCodeCount.Should().BeLessThanOrEqualTo(1, "429 should not be added when DisableRateLimiting overrides");
     }
 
+    [Fact]
+    public async Task SseEndpoint_UnwrapsItemTypeForJsonContext_SkipsEoe022_And_EmitsErrorMetadata()
+    {
+        const string Source = """
+                              using System.Collections.Generic;
+                              using System.Net.ServerSentEvents;
+                              using System.Text.Json.Serialization;
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Http;
+                              using Microsoft.AspNetCore.Mvc;
+
+                              public record StreamEvent(string Message);
+
+                              public static class StreamApi
+                              {
+                                  [Get("/events/{id}")]
+                                  public static ErrorOr<IAsyncEnumerable<SseItem<StreamEvent>>> Stream(int id)
+                                  {
+                                      if (id == 0) return Error.NotFound();
+                                      if (id == 1) return Error.Validation();
+                                      if (id == 2) return Error.Conflict();
+                                      if (id == 3) return Error.Unauthorized();
+                                      if (id == 4) return Error.Forbidden();
+                                      return GetItems().ToErrorOr();
+
+                                      static async IAsyncEnumerable<SseItem<StreamEvent>> GetItems()
+                                      {
+                                          await System.Threading.Tasks.Task.Yield();
+                                          yield return new SseItem<StreamEvent>(new StreamEvent("hi"));
+                                      }
+                                  }
+                              }
+
+                              [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+                              [JsonSerializable(typeof(StreamEvent))]
+                              [JsonSerializable(typeof(ProblemDetails))]
+                              [JsonSerializable(typeof(HttpValidationProblemDetails))]
+                              internal partial class TestJsonContext : JsonSerializerContext { }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        // No false-positive EOE007 (on IAsyncEnumerable<SseItem<StreamEvent>>) and no false-positive EOE022.
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("ProducesResponseTypeMetadata(200, typeof(global::System.Net.ServerSentEvents.SseItem<global::StreamEvent>), new[] { \"text/event-stream\" })");
+        generated.Should().Contain("ProducesResponseTypeMetadata(404, typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails)");
+        generated.Should().Contain("ProducesResponseTypeMetadata(409, typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails)");
+        generated.Should().Contain("ProducesResponseTypeMetadata(500, typeof(global::Microsoft.AspNetCore.Mvc.ProblemDetails)");
+    }
+
+    [Fact]
+    public async Task FallbackCustomError_WithBody_Emits415_422_And_500_ProducesMetadata()
+    {
+        const string Source = """
+                              using System.Text.Json.Serialization;
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Http;
+                              using Microsoft.AspNetCore.Mvc;
+
+                              public record CreateOrder(string Item);
+
+                              public static class OrdersApi
+                              {
+                                  [Post("/orders")]
+                                  public static ErrorOr<string> Create(CreateOrder cmd) =>
+                                      string.IsNullOrEmpty(cmd.Item)
+                                          ? Error.Custom(422, "Order.Empty", "Item required")
+                                          : cmd.Item;
+                              }
+
+                              [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+                              [JsonSerializable(typeof(CreateOrder))]
+                              [JsonSerializable(typeof(ProblemDetails))]
+                              [JsonSerializable(typeof(HttpValidationProblemDetails))]
+                              internal partial class TestJsonContext : JsonSerializerContext { }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().ContainSingle(static d => d.Id == "EOE022");
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("ProducesResponseTypeMetadata(400,");
+        generated.Should().Contain("ProducesResponseTypeMetadata(415,");
+        generated.Should().Contain("ProducesResponseTypeMetadata(422,");
+        generated.Should().Contain("ProducesResponseTypeMetadata(500,");
+    }
+
     #endregion
 }

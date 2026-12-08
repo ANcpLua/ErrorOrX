@@ -38,7 +38,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
     {
         var endpoints = GeneratedEndpoints();
 
-        endpoints.Should().HaveCount(24);
+        endpoints.Should().HaveCount(25);
         foreach (var endpoint in endpoints)
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
@@ -101,6 +101,11 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         acceptsForm.Should().NotBeNull();
         acceptsForm!.ContentTypes.Should().Contain("multipart/form-data");
         acceptsForm.ContentTypes.Should().Contain("application/x-www-form-urlencoded");
+
+        // Error.Custom(422, ...) exposes 422 and 500 in OpenAPI fallback metadata.
+        var customErr = descriptions.Single(static d => d.RelativePath == "parity/custom-error");
+        customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 422 && r.Type == typeof(ProblemDetails));
+        customErr.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 500 && r.Type == typeof(ProblemDetails));
     }
 
     [Fact]
@@ -113,6 +118,12 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
 
         AssertSseMetadata("parity/sse", typeof(SseItem<string>));
         AssertSseMetadata("parity/sse-dto", typeof(SseItem<TestDto>));
+
+        // SSE endpoints also declare error ProblemDetails responses (e.g. 404/400/500).
+        var sseDescription = descriptions.Single(static d => d.RelativePath == "parity/sse");
+        sseDescription.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 404 && r.Type == typeof(ProblemDetails));
+        sseDescription.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 400 && r.Type == typeof(ProblemDetails));
+        sseDescription.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 500 && r.Type == typeof(ProblemDetails));
 
         void AssertSseMetadata(string relativePath, Type expectedType)
         {

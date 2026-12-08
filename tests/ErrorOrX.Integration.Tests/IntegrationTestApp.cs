@@ -38,6 +38,7 @@ public sealed class IntegrationTestApp
         services.AddAuthorization();
         services.AddEndpointsApiExplorer();
         services.AddKeyedSingleton<IKeyedTestService>(ServiceTier.Primary, new KeyedTestService("primary"));
+        services.AddSingleton<ICustomErrorService, CustomErrorService>();
 
         services.AddErrorOrEndpoints();
     }
@@ -148,6 +149,13 @@ public static class TestEndpoints
     public static ErrorOr<string> EnumForm([FromForm] SortOrder order = SortOrder.Asc)
     {
         return order.ToString();
+    }
+
+    [Get("/parity/custom-error")]
+    [ProducesError(422, "Unprocessable")]
+    public static ErrorOr<string> CustomError(ICustomErrorService service, bool fail = false)
+    {
+        return service.Process(fail);
     }
 
     [Get("/parity/query-int")]
@@ -263,6 +271,17 @@ public interface IKeyedTestService
 public sealed class KeyedTestService(string tag) : IKeyedTestService
 {
     public string Tag { get; } = tag;
+}
+
+public interface ICustomErrorService
+{
+    ErrorOr<string> Process(bool fail);
+}
+
+public sealed class CustomErrorService : ICustomErrorService
+{
+    public ErrorOr<string> Process(bool fail) =>
+        fail ? Error.Custom(422, "Order.Unprocessable", "Order cannot be processed") : "ok";
 }
 
 public readonly record struct CustomCode(string Value)

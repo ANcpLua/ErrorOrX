@@ -357,6 +357,20 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         badResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task Custom_Error_422_Returns_UnprocessableEntity_ProblemDetails()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/custom-error?fail=true", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(ct);
+        problem.Should().NotBeNull();
+        problem.Status.Should().Be(422);
+        problem.Title.Should().Be("Order.Unprocessable");
+    }
+
     private sealed class UnknownLengthJsonContent : HttpContent
     {
         private readonly byte[] _bytes;
