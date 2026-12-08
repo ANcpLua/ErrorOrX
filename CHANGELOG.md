@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.0.0] - 2026-12-08
+
 ### Breaking
 
 - **`ErrorOr<TValue>` is a C# 15 union**, `public readonly union ErrorOr<TValue>(Success<TValue>, Failure)`, instead
@@ -35,11 +37,13 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- **EOE037** (warning, ErrorOr.Generators): a read of `ErrorOr<T>.Value` outside a pattern. The union's `Value` is the
-  case (`Success<T>` or `Failure`) as `object`, so a 6.x read compiles where `object` is accepted and passes the case
-  record on. The message points to `SuccessValue` or a switch over `Success<T>` and `Failure`. Property patterns
-  (`{ Value: Failure }`), `Value` as the input of `is` or `switch`, compiler-generated operations, `nameof` and the
-  union's own members are not reported.
+- **EOE037** (warning, `ErrorOr.Usage`, shipped inside `ErrorOrX` via `ErrorOrX.Analyzers.dll`): a read of
+  `ErrorOr<T>.Value` outside a pattern. The union's `Value` is the case (`Success<T>` or `Failure`) as `object`, so a
+  6.x read compiles where `object` is accepted and passes the case record on. Shipping it with the runtime package
+  ensures both runtime-only `ErrorOrX` consumers and `ErrorOrX.Generators` consumers (via the transitive `ErrorOrX`
+  dependency, without duplicate registration) receive the warning. The message points to `SuccessValue` or a switch
+  over `Success<T>` and `Failure`. Property patterns (`{ Value: Failure }`), `Value` as the input of `is` or `switch`,
+  compiler-generated operations, `nameof` and the union's own members are not reported.
 
 ### Fixed
 

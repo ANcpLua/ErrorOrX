@@ -1,4 +1,4 @@
-using ErrorOr.Generators;
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -25,8 +25,10 @@ namespace ErrorOr.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ErrorOrValueAccessAnalyzer : DiagnosticAnalyzer
 {
+    private const string ErrorOrMetadataName = "ErrorOr.ErrorOr`1";
+
     /// <inheritdoc />
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Descriptors.UnionValueRead];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [UnionDescriptors.UnionValueRead];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -36,7 +38,7 @@ public sealed class ErrorOrValueAccessAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(static start =>
         {
-            if (start.Compilation.GetTypeByMetadataName(WellKnownTypes.ErrorOrT) is not { } errorOr) return;
+            if (start.Compilation.GetTypeByMetadataName(ErrorOrMetadataName) is not { } errorOr) return;
 
             start.RegisterOperationAction(ctx => AnalyzePropertyReference(ctx, errorOr), OperationKind.PropertyReference);
         });
@@ -58,7 +60,7 @@ public sealed class ErrorOrValueAccessAnalyzer : DiagnosticAnalyzer
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(
-            Descriptors.UnionValueRead,
+            UnionDescriptors.UnionValueRead,
             NameLocation(reference.Syntax),
             property.ContainingType.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
     }

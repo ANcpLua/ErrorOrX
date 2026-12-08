@@ -117,5 +117,5 @@ src/ErrorOrX/
 
 ## Package Flow
 
-`ErrorOrX.Generators` declares dependency on `ErrorOrX` with `PrivateAssets="none"`, ensuring this runtime DLL flows to
-consuming projects.
+`ErrorOrX` packs `src/ErrorOrX.Analyzers` (`ErrorOrX.Analyzers.dll`, reporting `EOE037`) into `analyzers/dotnet/cs/` so both runtime-only consumers and `ErrorOrX.Generators` consumers get `EOE037` without duplicate registration.
+`ErrorOrX.Generators` declares dependency on `ErrorOrX` with `PrivateAssets="none"`, ensuring this runtime DLL and its bundled analyzer flow to consuming projects.

@@ -1,3 +1,4 @@
+using System.Net.ServerSentEvents;
 using System.Reflection;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc;
@@ -37,7 +38,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
     {
         var endpoints = GeneratedEndpoints();
 
-        endpoints.Should().HaveCount(8);
+        endpoints.Should().HaveCount(10);
         foreach (var endpoint in endpoints)
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
@@ -86,5 +87,33 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         // No validation is possible on this endpoint, so a binding failure is BadRequest<ProblemDetails>.
         var query = descriptions.Single(static d => d.RelativePath == "parity/query-required");
         query.SupportedResponseTypes.Should().Contain(static r => r.StatusCode == 400 && r.Type == typeof(ProblemDetails));
+    }
+
+    [Fact]
+    public void Sse_Endpoints_Declare_SseItem_Metadata_With_Event_Stream_Content_Type()
+    {
+        var endpoints = GeneratedEndpoints();
+        var descriptions = _factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>()
+            .ApiDescriptionGroups.Items.SelectMany(static g => g.Items)
+            .ToList();
+
+        AssertSseMetadata("parity/sse", typeof(SseItem<string>));
+        AssertSseMetadata("parity/sse-dto", typeof(SseItem<TestDto>));
+
+        void AssertSseMetadata(string relativePath, Type expectedType)
+        {
+            var route = endpoints.Single(e => e.RoutePattern.RawText!.TrimStart('/') == relativePath);
+            var produces = route.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>();
+            produces.Should().ContainSingle(p =>
+                p.StatusCode == 200 &&
+                p.Type == expectedType &&
+                p.ContentTypes.Contains("text/event-stream"));
+
+            var description = descriptions.Single(d => d.RelativePath == relativePath);
+            description.SupportedResponseTypes.Should().ContainSingle(r =>
+                r.StatusCode == 200 &&
+                r.Type == expectedType &&
+                r.ApiResponseFormats.Any(static f => f.MediaType == "text/event-stream"));
+        }
     }
 }

@@ -2,7 +2,11 @@ using Microsoft.CodeAnalysis;
 
 namespace ErrorOr.Analyzers;
 
-public static partial class Descriptors
+/// <summary>
+///     Diagnostic descriptors for <c>ErrorOr&lt;T&gt;</c> runtime usage, shipped inside the <c>ErrorOrX</c> package so
+///     both runtime-only consumers and <c>ErrorOrX.Generators</c> consumers receive them without duplicate registration.
+/// </summary>
+public static class UnionDescriptors
 {
     private const string UsageCategory = "ErrorOr.Usage";
 

@@ -223,7 +223,7 @@ app.MapErrorOrEndpoints();
 
 | File                | Owns                                               |
 |---------------------|----------------------------------------------------|
-| `Descriptors.cs`    | All diagnostics (EOE001-EOE037)                    |
+| `Descriptors.cs`    | Generator diagnostics (EOE001-EOE034, EOE036); EOE037 lives in `src/ErrorOrX.Analyzers/UnionDescriptors.cs` (packed into `ErrorOrX`) |
 | `ErrorMapping.cs`   | ErrorType names, HTTP codes, TypedResult factories |
 | `Models/*.cs`       | All data structures (EndpointDescriptor, EndpointParameters, RouteModels, ValidationModels, …) |
 | `WellKnownTypes.cs` | All FQN string constants                           |
@@ -233,7 +233,8 @@ app.MapErrorOrEndpoints();
 
 ```
 src/
-  ErrorOrX/                    # Runtime library (net11.0)
+  ErrorOrX/                    # Runtime library (net11.0, bundles ErrorOrX.Analyzers.dll)
+  ErrorOrX.Analyzers/          # Runtime usage analyzer (netstandard2.0, EOE037)
   ErrorOrX.Generators/         # Source generator (netstandard2.0)
 tests/
   ErrorOrX.Tests/              # Runtime unit tests

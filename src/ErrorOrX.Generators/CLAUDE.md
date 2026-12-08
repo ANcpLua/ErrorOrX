@@ -121,7 +121,7 @@ public static ErrorOr<List<Todo>> Search([AsParameters] SearchFilter filter) => 
 | `EndpointMetadataEmitter.cs` | Tags, accepts, produces (response types), middleware  |
 | `Extractor.cs`               | Method/attribute extraction                           |
 | `Analyzer.cs`                | JSON context detection, AOT validation                |
-| `Descriptors.cs`             | All diagnostic definitions (EOE001-EOE037)            |
+| `Descriptors.cs`             | Generator diagnostics (EOE001-EOE034, EOE036); EOE037 ships in `ErrorOrX.Analyzers` |
 | `ErrorMapping.cs`            | ErrorType -> HTTP status mapping                      |
 | `WellKnownTypes.cs`          | FQN string constants                                  |
 | `RouteValidator.cs`          | Route validation and parameter lookup                 |

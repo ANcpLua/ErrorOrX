@@ -18,7 +18,7 @@ Native AOT support.
 - **Native AOT** — Reflection-free code generation with JSON serialization contexts
 - **Middleware Pass-Through** — `[Authorize]`, `[EnableRateLimiting]`, `[OutputCache]`, `[EnableCors]` → fluent calls
 - **API Versioning** — Integrates with `Asp.Versioning.Http` for versioned endpoint groups
-- **37 Analyzers** — Real-time IDE feedback for route conflicts, binding errors, AOT compatibility
+- **36 Analyzers** — Real-time IDE feedback for route conflicts, binding errors, AOT compatibility, and union usage
 
 For the full mental model of what your code becomes after the generator runs, see [CLAUDE.md](CLAUDE.md).
 
@@ -30,13 +30,13 @@ dotnet add package ErrorOrX.Generators
 
 Includes the `ErrorOrX` runtime as a transitive dependency.
 
-**Versions.** 6.0.0 targets .NET 11 (`net11.0`) and needs the .NET 11 SDK. 5.4.3 is the last release for
+**Versions.** 7.0.0 (and 6.0.0) target .NET 11 (`net11.0`) and need the .NET 11 SDK. 5.4.3 is the last release for
 .NET 10 (`net10.0`); with 5.4.3 the Quick Start below also needs `dotnet add package Microsoft.AspNetCore.OpenApi`,
 because 5.4.3 generates its OpenAPI transformers even when that package is missing.
 
-**7.0.0 (unreleased).** `main` turns `ErrorOr<T>` into a C# 15 union with the cases `Success<T>` and `Failure`
-("Matching `ErrorOr<T>`" below). It ships with 7.0.0; as of 2026-12-07 the current release on NuGet is 6.0.0, whose
-`ErrorOr<T>` is a record struct with a `Value` property. [CHANGELOG.md](CHANGELOG.md) lists the breaking changes.
+**Upgrading from 6.0.0 to 7.0.0.** 7.0.0 turns `ErrorOr<T>` into a C# 15 union with the cases `Success<T>` and
+`Failure` ("Matching `ErrorOr<T>`" below) and fixes the 6.0.0 Native AOT runtime failure. [CHANGELOG.md](CHANGELOG.md)
+lists all breaking changes.
 
 ## Quick Start
 
@@ -233,8 +233,8 @@ string text = result switch
   and `SuccessValue` for the value. The union's own `Value` property is the case it holds.
 - Code written for 6.x that reads `result.Value` still compiles wherever `object` is accepted (logging, string
   interpolation, JSON, assertions) and then passes on the `Success<T>` or `Failure` record instead of the value.
-  ErrorOrX.Generators reports such a read as **EOE037** (warning); patterns such as `result is { Value: Failure }` or
-  `result.Value is Success<T> s` are not reported.
+  `ErrorOrX` ships **EOE037** (warning) as a bundled Roslyn analyzer so both runtime-only and generator consumers get
+  the warning; patterns such as `result is { Value: Failure }` or `result.Value is Success<T> s` are not reported.
 
 Compiler note, measured on SDK 11.0.100 (2026-12-07): a switch *statement* that names `Success<T>`, `Failure` and
 `null` and returns or throws in every section compiles, but in a Release build the call throws
@@ -339,27 +339,27 @@ generator emits, so the context has to be in your source. Working setup:
 [`Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs); CI publishes that sample as Native AOT and sends it requests
 on every push ([`aot-publish.yml`](.github/workflows/aot-publish.yml)).
 
-## Analyzers (37 Diagnostics)
+## Analyzers (36 Diagnostics)
 
 | Category   | Diagnostics                    | Examples                                                                |
 |------------|--------------------------------|-------------------------------------------------------------------------|
 | Core       | EOE001-006                     | Invalid return type, non-static handler, unbound route param            |
 | Binding    | EOE008-021                     | Multiple body sources, invalid `[FromRoute]` type, ambiguous binding    |
 | Results    | EOE022-024                     | Too many result types, unknown error factory, undocumented interface    |
-| AOT/JSON   | EOE007, EOE025-026, EOE034-036 | Not AOT-serializable, missing camelCase, missing context, validation reflection |
+| AOT/JSON   | EOE007, EOE025-026, EOE034, EOE036 | Not AOT-serializable, missing camelCase, missing context, validation reflection |
 | Versioning | EOE027-031                     | Version-neutral conflict, undeclared version, invalid format            |
 | Naming     | EOE032-033                     | Duplicate route binding, non-PascalCase handler                         |
-| Usage      | EOE037                         | `ErrorOr<T>.Value` (the union's case) read outside a pattern            |
+| Usage      | EOE037                         | `ErrorOr<T>.Value` (the union's case) read outside a pattern (in `ErrorOrX`) |
 
-Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/). Diagnostics-in-action walkthrough:
+Source: [`Descriptors.*.cs`](src/ErrorOrX.Generators/Analyzers/) and [`UnionDescriptors.cs`](src/ErrorOrX.Analyzers/UnionDescriptors.cs). Diagnostics-in-action walkthrough:
 [`samples/ErrorOrX.Samples.Diagnostics/README.md`](samples/ErrorOrX.Samples.Diagnostics/README.md).
 
 ## Packages
 
-| Package               | Target in 6.0.0  | Target in 5.4.3         | Description                          |
-|-----------------------|------------------|-------------------------|--------------------------------------|
-| `ErrorOrX.Generators` | `netstandard2.0` | `netstandard2.0`        | Source generator (pulls in ErrorOrX) |
-| `ErrorOrX`            | `net11.0`        | `net10.0`               | Runtime library (auto-referenced)    |
+| Package               | Target in 7.0.0  | Target in 5.4.3         | Description                                     |
+|-----------------------|------------------|-------------------------|-------------------------------------------------|
+| `ErrorOrX.Generators` | `netstandard2.0` | `netstandard2.0`        | Source generator (pulls in `ErrorOrX`)          |
+| `ErrorOrX`            | `net11.0`        | `net10.0`               | Runtime library + bundled `EOE037` analyzer     |
 
 ## Changelog
 

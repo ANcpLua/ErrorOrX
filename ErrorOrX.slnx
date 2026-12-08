@@ -16,6 +16,7 @@
     <!-- Source Projects -->
     <Folder Name="/src/">
         <Project Path="src/ErrorOrX/ErrorOrX.csproj" />
+        <Project Path="src/ErrorOrX.Analyzers/ErrorOrX.Analyzers.csproj" />
         <Project Path="src/ErrorOrX.Generators/ErrorOrX.Generators.csproj" />
     </Folder>
 

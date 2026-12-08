@@ -87,4 +87,47 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         response.RequestMessage!.RequestUri!.AbsolutePath.Should().Be("/parity/auth/protected");
     }
+
+    [Fact]
+    public async Task Sse_Endpoint_Streams_SseItems_With_EventStream_ContentType()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/sse", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        body.Should().Contain("event: greeting");
+        body.Should().Contain("data: hello");
+        body.Should().Contain("data: world");
+    }
+
+    [Fact]
+    public async Task Sse_Endpoint_Error_Returns_ProblemDetails()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/sse?fail=true", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(ct);
+        problem.Should().NotBeNull();
+        problem.Status.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task Sse_Plain_AsyncEnumerable_Streams_Json_Data_Frames()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/sse-dto", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        body.Should().Contain("\"one\"");
+        body.Should().Contain("\"two\"");
+    }
 }

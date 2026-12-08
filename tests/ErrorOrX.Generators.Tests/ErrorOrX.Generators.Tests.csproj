@@ -32,6 +32,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\ErrorOrX.Analyzers\ErrorOrX.Analyzers.csproj"/>
         <ProjectReference Include="..\..\src\ErrorOrX.Generators\ErrorOrX.Generators.csproj"/>
         <ProjectReference Include="..\..\src\ErrorOrX\ErrorOrX.csproj"/>
     </ItemGroup>

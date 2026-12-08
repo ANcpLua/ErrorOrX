@@ -1,3 +1,5 @@
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -88,6 +90,37 @@ public static class TestEndpoints
     public static ErrorOr<string> Protected()
     {
         return "secure";
+    }
+
+    [Get("/parity/sse")]
+    public static ErrorOr<IAsyncEnumerable<SseItem<string>>> StreamEvents(bool? fail = null, CancellationToken ct = default)
+    {
+        if (fail is true)
+            return Error.NotFound("Stream.NotFound", "Stream not found");
+
+        return Stream(ct).ToErrorOr();
+
+        static async IAsyncEnumerable<SseItem<string>> Stream([EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new SseItem<string>("hello", eventType: "greeting");
+            yield return new SseItem<string>("world", eventType: "greeting");
+        }
+    }
+
+    [Get("/parity/sse-dto")]
+    public static ErrorOr<IAsyncEnumerable<TestDto>> StreamDtos(CancellationToken ct = default)
+    {
+        return Stream(ct).ToErrorOr();
+
+        static async IAsyncEnumerable<TestDto> Stream([EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return new TestDto("one");
+            yield return new TestDto("two");
+        }
     }
 }
 
