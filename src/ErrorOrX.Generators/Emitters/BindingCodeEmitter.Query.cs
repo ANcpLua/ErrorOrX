@@ -69,7 +69,11 @@ internal static partial class BindingCodeEmitter
         code.AppendLine($"            {declType} {paramName};");
         code.AppendLine($"            if (!TryGetQueryValue(ctx, \"{queryKey}\", out var {paramName}Raw))");
         code.AppendLine("            {");
-        if (param.IsNullable)
+        if (param.HasDefaultValue)
+        {
+            code.AppendLine($"                {paramName} = {param.DefaultValueLiteral ?? "default"};");
+        }
+        else if (param.IsNullable)
         {
             code.AppendLine($"                {paramName} = default;");
         }
@@ -155,7 +159,11 @@ internal static partial class BindingCodeEmitter
             code.AppendLine(
                 $"            if (!ctx.Request.Headers.TryGetValue(\"{key}\", out var {paramName}Raw) || {paramName}Raw.Count is 0)");
             code.AppendLine("            {");
-            if (param.IsNullable)
+            if (param.HasDefaultValue)
+            {
+                code.AppendLine($"                {paramName} = {param.DefaultValueLiteral ?? "default"};");
+            }
+            else if (param.IsNullable)
             {
                 code.AppendLine($"                {paramName} = default;");
             }

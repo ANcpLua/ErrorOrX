@@ -167,4 +167,70 @@ public class ParameterBindingRouteQueryTests : GeneratorTestBase
         // Nullable query parameters use default when missing, not BindFail
         generated.Should().Contain("= default");
     }
+
+    [Fact]
+    public async Task Query_And_Header_Parameters_With_Default_Values_Use_Defaults_When_Missing()
+    {
+        const string Source = """
+                              using System;
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Mvc;
+
+                              public static class Api
+                              {
+                                  [Get("/search")]
+                                  public static ErrorOr<string> Search(
+                                      bool fail = false,
+                                      int page = 1,
+                                      string sort = "asc",
+                                      Guid id = default,
+                                      decimal rate = 1.5m,
+                                      int? limit = 50,
+                                      [FromHeader(Name = "X-Page")] int headerPage = 7)
+                                      => $"{fail}:{page}:{sort}:{id}:{rate}:{limit}:{headerPage}";
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().NotContain("\"is required\"");
+        generated.Should().Contain("p0 = false;");
+        generated.Should().Contain("p1 = 1;");
+        generated.Should().Contain("p2 = \"asc\";");
+        generated.Should().Contain("p3 = default(global::System.Guid);");
+        generated.Should().Contain("p4 = 1.5M;");
+        generated.Should().Contain("p5 = 50;");
+        generated.Should().Contain("p6 = 7;");
+    }
+
+    [Fact]
+    public async Task AsParameters_Record_Ctor_Defaults_Apply_While_Init_Property_Remains_Required()
+    {
+        const string Source = """
+                              using ErrorOr;
+                              using Microsoft.AspNetCore.Http;
+
+                              public record Filter(int Page = 1, bool Active = true)
+                              {
+                                  public int RequiredProp { get; init; } = 99;
+                              }
+
+                              public static class Api
+                              {
+                                  [Get("/filter")]
+                                  public static ErrorOr<string> List([AsParameters] Filter filter)
+                                      => $"{filter.Page}:{filter.Active}:{filter.RequiredProp}";
+                              }
+                              """;
+
+        using var result = await RunAsync(Source);
+
+        result.Diagnostics.Should().BeEmpty();
+        var generated = result.Files.First(static f => f.HintName == "ErrorOrEndpointMappings.cs").Content;
+        generated.Should().Contain("p0_c0 = 1;");
+        generated.Should().Contain("p0_c1 = true;");
+        generated.Should().Contain("BindFail(\"RequiredProp\", \"is required\")");
+    }
 }

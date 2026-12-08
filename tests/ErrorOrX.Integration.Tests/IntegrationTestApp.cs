@@ -61,6 +61,17 @@ public static class TestEndpoints
         return id;
     }
 
+    [Get("/parity/query-defaults")]
+    public static ErrorOr<string> QueryDefaults(
+        bool fail = false,
+        int page = 1,
+        string sort = "asc",
+        int? limit = 50,
+        [FromHeader(Name = "X-Page")] int headerPage = 7)
+    {
+        return $"fail={fail},page={page},sort={sort},limit={limit},headerPage={headerPage}";
+    }
+
     [Post("/parity/form")]
     public static ErrorOr<string> FormValue([FromForm] string name)
     {

@@ -192,7 +192,9 @@ public sealed partial class ErrorOrEndpointGenerator
                 childMeta.IsNonNullableValueType,
                 childMeta.IsCollection,
                 childMeta.CollectionItemTypeFqn,
-                default));
+                default,
+                HasDefaultValue: childMeta.HasDefaultValue,
+                DefaultValueLiteral: childMeta.DefaultValueLiteral));
         }
 
         return new ParameterClassificationResult(IsError: false, new EndpointParameter(

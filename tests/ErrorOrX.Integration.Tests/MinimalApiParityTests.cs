@@ -38,6 +38,38 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Optional_Query_And_Header_Defaults_Apply_When_Omitted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var response = await Client.GetAsync("/parity/query-defaults", ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<string>(ct);
+        body.Should().Be("fail=False,page=1,sort=asc,limit=50,headerPage=7");
+    }
+
+    [Fact]
+    public async Task Optional_Query_And_Header_Defaults_Can_Be_Overridden()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/parity/query-defaults?fail=true&page=3&sort=desc&limit=10");
+        request.Headers.Add("X-Page", "9");
+
+        var response = await Client.SendAsync(request, ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<string>(ct);
+        body.Should().Be("fail=True,page=3,sort=desc,limit=10,headerPage=9");
+    }
+
+    [Fact]
+    public async Task Optional_Query_With_Default_Still_Returns_400_On_Invalid_Format()
+    {
+        var response = await Client.GetAsync("/parity/query-defaults?fail=notabool", TestContext.Current.CancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Body_Wrong_ContentType_Returns_415()
     {
         using StringContent content = new("not-json", Encoding.UTF8, "text/plain");

@@ -31,12 +31,7 @@ jobs:
         env:
           SDK_NAME: ANcpLua.NET.Sdk
           ALLOW_MICROSOFT_NET_SDK: ''
-          # Both held-back items collide with SDK auto-injection in non-trivial
-          # ways and want their own focused PR — see #109 body for the full
-          # rationale.
-          HELD_BACK: |
-            src/ErrorOrX.Generators/ErrorOrX.Generators.csproj|custom <NuspecFile> + manual Microsoft.CodeAnalysis.CSharp PrivateAssets ref under CPM via $(MicrosoftCodeAnalysisCSharpVersion) — collides with the SDK's implicit Roslyn pin
-            tests/ErrorOrX.Integration.Tests/ErrorOrX.Integration.Tests.csproj|Sdk.Web + name-based test-detection + manual xunit.v3.mtp-v2/MvcTesting refs interact non-trivially with the SDK's test-injection
+          HELD_BACK: ''
           BANNED_PACKAGES: |
             PolySharp
             FluentAssertions

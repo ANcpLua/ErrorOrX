@@ -57,7 +57,8 @@ internal enum ParameterFlags
     Nullable = 1 << 8,
     NonNullableValueType = 1 << 9,
     Collection = 1 << 10,
-    RequiresValidation = 1 << 11
+    RequiresValidation = 1 << 11,
+    HasDefaultValue = 1 << 12
 }
 
 /// <summary>
@@ -107,7 +108,9 @@ internal readonly record struct EndpointParameter(
     bool RequiresValidation = false,
     EmptyBodyBehavior EmptyBodyBehavior = EmptyBodyBehavior.Default,
     EquatableArray<ValidatablePropertyDescriptor> ValidatableProperties = default,
-    EquatableArray<EndpointParameter> InitProperties = default);
+    EquatableArray<EndpointParameter> InitProperties = default,
+    bool HasDefaultValue = false,
+    string? DefaultValueLiteral = null);
 
 /// <summary>
 ///     Raw metadata extracted from a method parameter for binding classification.
@@ -124,7 +127,8 @@ internal readonly struct ParameterMeta(
     RoutePrimitiveKind? collectionItemPrimitiveKind,
     CustomBindingMethod customBinding,
     EmptyBodyBehavior emptyBodyBehavior = EmptyBodyBehavior.Default,
-    EquatableArray<ValidatablePropertyDescriptor> validatableProperties = default)
+    EquatableArray<ValidatablePropertyDescriptor> validatableProperties = default,
+    string? defaultValueLiteral = null)
 {
     public string Name { get; } = name;
     public string TypeFqn { get; } = typeFqn;
@@ -138,6 +142,7 @@ internal readonly struct ParameterMeta(
     public CustomBindingMethod CustomBinding { get; } = customBinding;
     public EmptyBodyBehavior EmptyBodyBehavior { get; } = emptyBodyBehavior;
     public EquatableArray<ValidatablePropertyDescriptor> ValidatableProperties { get; } = validatableProperties;
+    public string? DefaultValueLiteral { get; } = defaultValueLiteral;
 
     public bool HasFromBody => Flags.HasFlag(ParameterFlags.FromBody);
     public bool HasFromRoute => Flags.HasFlag(ParameterFlags.FromRoute);
@@ -151,6 +156,7 @@ internal readonly struct ParameterMeta(
     public bool IsNonNullableValueType => Flags.HasFlag(ParameterFlags.NonNullableValueType);
     public bool IsCollection => Flags.HasFlag(ParameterFlags.Collection);
     public bool RequiresValidation => Flags.HasFlag(ParameterFlags.RequiresValidation);
+    public bool HasDefaultValue => Flags.HasFlag(ParameterFlags.HasDefaultValue);
 
     public bool IsHttpContext => SpecialKind == SpecialParameterKind.HttpContext;
     public bool IsCancellationToken => SpecialKind == SpecialParameterKind.CancellationToken;

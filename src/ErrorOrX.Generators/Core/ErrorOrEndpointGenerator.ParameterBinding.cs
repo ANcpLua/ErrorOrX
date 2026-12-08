@@ -229,7 +229,9 @@ public sealed partial class ErrorOrEndpointGenerator
             customBinding,
             meta.RequiresValidation,
             emptyBodyBehavior,
-            validatableProperties));
+            validatableProperties,
+            HasDefaultValue: meta.HasDefaultValue,
+            DefaultValueLiteral: meta.DefaultValueLiteral));
     }
 
     private readonly record struct ParameterClassificationResult(bool IsError, EndpointParameter Parameter)
