@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-12-08
+
+### Added
+
+- **AOT-safe enum parameter binding** across route, query, header, form, and query/header/form collections (`Enum.TryParse<TEnum>(raw, ignoreCase: true, out var parsed)`), plus OpenAPI string-schema extraction for enum query parameters.
+- **C# default values honored on query, header, form, and route parameters** (including non-nullable value types, enums, strings, and optional route templates such as `{id:int?}` and `{slug?}`).
+- **Optional/nullable DI services and richer keyed services:** `T?` and defaulted `[FromServices]` / `[FromKeyedServices]` parameters resolve via `GetService<T>` / `GetKeyedService<T>` instead of throwing; keyed service keys now format escaped strings, enums, and `typeof(...)` keys properly.
+- **`[FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow | Disallow)]`** support alongside `[AllowEmptyBody]`, plus support for value-type (`struct`) and nullable value-type (`T?`) JSON request bodies (including JSON `null`).
+- **Handler-level `[ReturnsError(...)]` attributes** are now read directly on endpoint handler methods (matching the runtime guidance message), and `[ReturnsError(int statusCode, string errorCode)]` propagates 4xx/5xx HTTP status codes into OpenAPI metadata.
+- **`HashSet<T>`, nullable array (`T[]?`), and `[FromForm]` collection** parameter binding.
+
+### Fixed
+
+- **Chunked/HTTP2 JSON request bodies rejected with 400.** Body binding now checks `ContentLength == 0` and `IHttpRequestBodyDetectionFeature.CanHaveBody` via `HasEmptyRequestBody(ctx)` instead of `ContentLength is null or 0`, fixing `HttpClient.PostAsJsonAsync` and `Transfer-Encoding: chunked` requests on both required and optional JSON bodies.
+- **`[FromForm]` endpoints rejected `application/x-www-form-urlencoded` with 415.** `AcceptsMetadata` for non-file form endpoints now declares both `multipart/form-data` and `application/x-www-form-urlencoded`.
+- **Cross-file error inference threw `ArgumentException` (`Syntax node is not within syntax tree`).** Error inference now switches to the target `SyntaxTree`'s `SemanticModel` when walking same-assembly helpers in other source files.
+- **Recursive `[AsParameters]` propagation.** `HasBodyParam`, `HasFormParams`, `HasBodyOrFormBinding`, `HasBindAsyncParam`, `HasParameterValidation`, `AcceptsMetadata`, AOT/BCL validation, `ValidationResolverEmitter`, and JSON context collection now walk `[AsParameters]` children and init properties (and strip trailing `?` from `typeof(...)` and `[JsonSerializable]` entries).
+- **Header and Form custom `TryParse` binding.** `[FromHeader]` and `[FromForm]` (including form DTO children) now forward `CustomBindingMethod` (`TryParse` / `TryParseWithFormat`) instead of emitting `if (!false)`, and `DetectCustomBinding` unwraps nullable value types (`T?`).
+- **SSE OpenAPI metadata and analyzer false positives.** SSE endpoints now emit error `ProducesResponseTypeMetadata` (400/401/403/404/429/500) alongside `200 text/event-stream`, unwrap `SseItemTypeFqn` in `CollectSerializableTypes` (eliminating false-positive `EOE007`), and skip `EOE022` arity warnings.
+- **Fallback OpenAPI metadata and `[ProducesError(400/500)]` dispatch.** Fallback endpoints (`ResultsUnionTypeBuilder.BuildFallbackResult`) now include inferred `Error.Custom(...)` 4xx/5xx status codes (positional and named arguments), `415` when body/form bound, and `500`; `[ProducesError(400/500)]` endpoints now route through `ToProblem(failure.Errors)` instead of throwing `InvalidOperationException` in an empty `Fail` switch.
+- **Null guards on optional/allow-empty validated body parameters** in both BCL and AOT validation paths.
+
 ## [7.0.0] - 2026-12-08
 
 ### Breaking
