@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Raise `global.json` SDK version to `11.0.101` and remove the `case null: break;` workaround for dotnet/roslyn 85809 in
+  `ErrorOr<T>` switch statements (`Switch`, `SwitchAsync`, `SwitchFirst`, `SwitchFirstAsync`, `ElseDo`, `ElseDoAsync`,
+  `ThenDo`, `ThenDoAsync`), throwing directly in `case null:` (fixed in SDK 11.0.101, verified 2026-12-09).
+
 ## [7.1.0] - 2026-12-08
 
 ### Added

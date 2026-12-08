@@ -40,10 +40,8 @@ public readonly partial union ErrorOr<TValue>
             case Failure:
                 return this;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>
@@ -106,10 +104,8 @@ public readonly partial union ErrorOr<TValue>
             case Failure:
                 return this;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>

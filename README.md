@@ -236,11 +236,9 @@ string text = result switch
   `ErrorOrX` ships **EOE037** (warning) as a bundled Roslyn analyzer so both runtime-only and generator consumers get
   the warning; patterns such as `result is { Value: Failure }` or `result.Value is Success<T> s` are not reported.
 
-Compiler note, measured on SDK 11.0.100 (2026-12-07): a switch *statement* that names `Success<T>`, `Failure` and
-`null` and returns or throws in every section compiles, but in a Release build the call throws
-`InvalidProgramException` (async methods too when runtime async is on). This is the compiler issue dotnet/roslyn 85809,
-fixed upstream and expected in SDK 11.0.101. A switch expression is not affected; in a statement, end with
-`case null: break;` and throw after the switch.
+SDK note: building from source or writing exhaustive switch statements over `ErrorOr<T>` whose sections all return or
+throw (`case null` included) requires .NET SDK 11.0.101 or later; SDK 11.0.100 had dotnet/roslyn 85809 (invalid IL in
+Release builds, fixed in 11.0.101, verified 2026-12-09).
 
 ## Fluent API
 

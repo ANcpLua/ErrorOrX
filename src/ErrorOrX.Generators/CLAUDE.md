@@ -26,8 +26,8 @@ Outputs:
 `ErrorOr<T>` is the C# 15 union `ErrorOr<T>(Success<T>, Failure)`. Generated code reads it through one switch
 expression over its cases, `success.Value` and `failure.Errors`, with a `null` arm that throws for
 `default(ErrorOr<T>)`; the convenience members (`IsError`, `SuccessValue`, `Errors`, `Match`) stay in application
-code. The root `CLAUDE.md` ("Match the union's cases") gives the reasons and the compiler issue that rules out an
-exhaustive switch statement (dotnet/roslyn 85809 in SDK 11.0.100, measured 2026-12-07; expected fixed in 11.0.101).
+code. The root `CLAUDE.md` ("Match the union's cases") gives the reasons (the switch expression keeps CS8509
+completeness checking; dotnet/roslyn 85809 was fixed in SDK 11.0.101, verified 2026-12-09).
 
 ### AOT Invoker Pattern
 

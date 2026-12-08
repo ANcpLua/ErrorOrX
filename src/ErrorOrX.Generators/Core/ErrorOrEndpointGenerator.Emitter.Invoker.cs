@@ -109,9 +109,6 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     <c>default(ErrorOr&lt;TValue&gt;)</c> that throws, typed to <c>Results&lt;...&gt;</c> (or
     ///     <c>IResult</c> for SSE / fallback endpoints) so the compiler checks every response against the
     ///     declared union and checks exhaustiveness (CS8509).
-    ///     A switch statement that names every case and <c>null</c> is not used: in an optimized build the SDK 11.0.100
-    ///     compiler emits invalid IL for it (InvalidProgramException, measured 2026-12-07), the compiler issue
-    ///     dotnet/roslyn 85809 that SDK 11.0.101 is expected to fix.
     /// </summary>
     private static void EmitErrorHandling(
         StringBuilder bodyCode,

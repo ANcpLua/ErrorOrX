@@ -206,10 +206,8 @@ public readonly partial union ErrorOr<TValue>
                 onError(failure.Errors);
                 return this;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>
@@ -229,9 +227,7 @@ public readonly partial union ErrorOr<TValue>
                 await onError(failure.Errors).ConfigureAwait(false);
                 return this;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 }

@@ -1,12 +1,7 @@
 namespace ErrorOr;
 
-// Switch statements over the union name both cases and null, then `case null: break;` and throw after the
-// switch. The shorter form `case null: throw ...;` makes the switch exhaustive with an unreachable end, and the
-// SDK 11.0.100 compiler (Roslyn 5.12.0-1.26529.118) then emits a branch past the end of the method in an optimized
-// (Release) build: the call fails with InvalidProgramException. That is the compiler issue dotnet/roslyn 85809,
-// fixed upstream and expected in SDK 11.0.101. It is not specific to unions (closed hierarchies fail the same way),
-// and async methods fail too when runtime async is on; Debug builds and switch expressions are not affected
-// (measured 2026-12-07). The workaround can go once the repository builds with SDK 11.0.101.
+// Switch statements over the union name both cases and throw directly on null. Requires SDK 11.0.101+ (dotnet/roslyn
+// 85809 emitted a branch past the end of the method in Release builds on SDK 11.0.100; verified fixed on 2026-12-09).
 public readonly partial union ErrorOr<TValue>
 {
     /// <summary>
@@ -30,10 +25,8 @@ public readonly partial union ErrorOr<TValue>
                 onError(failure.Errors);
                 return;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>
@@ -56,10 +49,8 @@ public readonly partial union ErrorOr<TValue>
                 await onError(failure.Errors).ConfigureAwait(false);
                 return;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>
@@ -82,10 +73,8 @@ public readonly partial union ErrorOr<TValue>
                 onFirstError(failure.Errors[0]);
                 return;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 
     /// <summary>
@@ -109,9 +98,7 @@ public readonly partial union ErrorOr<TValue>
                 await onFirstError(failure.Errors[0]).ConfigureAwait(false);
                 return;
             case null:
-                break; // see the note in ErrorOr.Switch.cs
+                throw Uninitialized();
         }
-
-        throw Uninitialized();
     }
 }
