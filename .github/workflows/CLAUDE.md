@@ -9,7 +9,6 @@ CI/CD workflows for ErrorOrX.
 | `nuget-publish.yml`  | Tag push (`v*`)      | Pack + `dotnet nuget push --skip-duplicate` to NuGet (version from the tag) |
 | `aot-publish.yml`    | PR / push to `main`  | **Gate**: Native AOT publish of a package-based sample; fails on any trim/AOT `ILxxxx` warning, then runs the binary and fails unless its requests return the expected codes |
 | `version-check.yml`  | PR / push            | Audits version consistency                                        |
-| `auto-merge.yml`     | PR                   | Auto-merges eligible (e.g. dependency) PRs                        |
 | `sdk-hardening.yml`  | PR / push            | Audits `ANcpLua.NET.Sdk` usage / hardening                        |
 
 There is **no** `ci.yml` or `release.yml`. Publishing happens on tag push via `nuget-publish.yml`; a GitHub
