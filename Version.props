@@ -3,7 +3,7 @@
     <PropertyGroup>
         <!-- Major.Minor.Patch of the next release. CI sets -p:Version=${tag} at pack time, and every
              derived version below follows that value, so this only affects local builds and packs. -->
-        <VersionPrefix>7.1.0</VersionPrefix>
+        <VersionPrefix>7.2.0</VersionPrefix>
 
         <!-- Pre-release suffix (e.g., -beta1, -ci.123) -->
         <VersionSuffix></VersionSuffix>
@@ -26,7 +26,7 @@
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
         <MeziantouAnalyzerVersion>3.0.190</MeziantouAnalyzerVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
-        <ANcpLuaRoslynUtilitiesVersion>5.0.1</ANcpLuaRoslynUtilitiesVersion>
+        <ANcpLuaRoslynUtilitiesVersion>5.1.0</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
         <MicrosoftCodeAnalysisAnalyzersVersion>5.12.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
@@ -42,7 +42,7 @@
         <!-- renovate: datasource=nuget depName=JonSkeet.RoslynAnalyzers -->
         <JonSkeetRoslynAnalyzersVersion>1.0.0-beta.7</JonSkeetRoslynAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.SourceLink.GitHub -->
-        <MicrosoftSourceLinkGitHubVersion>11.0.100</MicrosoftSourceLinkGitHubVersion>
+        <MicrosoftSourceLinkGitHubVersion>11.0.101</MicrosoftSourceLinkGitHubVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.Bcl.HashCode -->
         <MicrosoftBclHashCodeVersion>6.0.0</MicrosoftBclHashCodeVersion>
         <!-- renovate: datasource=nuget depName=Verify.XunitV3 -->

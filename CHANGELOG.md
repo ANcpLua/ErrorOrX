@@ -4,11 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-09
+
 ### Changed
 
 - Raise `global.json` SDK version to `11.0.101` and remove the `case null: break;` workaround for dotnet/roslyn 85809 in
   `ErrorOr<T>` switch statements (`Switch`, `SwitchAsync`, `SwitchFirst`, `SwitchFirstAsync`, `ElseDo`, `ElseDoAsync`,
   `ThenDo`, `ThenDoAsync`), throwing directly in `case null:` (fixed in SDK 11.0.101, verified 2026-12-09).
+- Raise `ANcpLua.NET.Sdk` / `ANcpLua.NET.Sdk.Web` `4.0.2` -> `4.1.0` (bringing `.NET 11.0.1` ASP.NET Core / runtime
+  packages and `Microsoft.CodeAnalysis.NetAnalyzers` `11.0.101`), `ANcpLua.Roslyn.Utilities` `5.0.1` -> `5.1.0`, and
+  `Microsoft.SourceLink.GitHub` `11.0.100` -> `11.0.101`.
 
 ## [7.1.0] - 2026-12-08
 
