@@ -1,0 +1,13 @@
+<Solution>
+    <!-- The diagnostics demo: code that fails to build on purpose, each error one of the EOE diagnostics
+         that ErrorOrX.Samples.Diagnostics/README.md names. Open this solution for the squiggles, or build
+         it and read the errors. ErrorOrX.slnx, the solution the gate checks, does not list the demo. -->
+    <Project Path="ErrorOrX.Samples.Diagnostics/ErrorOrX.Samples.Diagnostics.csproj" />
+
+    <!-- The projects the demo references -->
+    <Folder Name="/src/">
+        <Project Path="../src/ErrorOrX/ErrorOrX.csproj" />
+        <Project Path="../src/ErrorOrX.Analyzers/ErrorOrX.Analyzers.csproj" />
+        <Project Path="../src/ErrorOrX.Generators/ErrorOrX.Generators.csproj" />
+    </Folder>
+</Solution>

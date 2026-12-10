@@ -1,6 +1,6 @@
 # ErrorOrX.Samples.Diagnostics
 
-Realistic-looking API code that deliberately triggers ErrorOrX diagnostics. This project is **in `ErrorOrX.slnx` but excluded from the solution build** (`<Build Solution="*|*" Project="false" />`) — the source-generator-reported errors halt compilation, which is the entire point. Open the solution in your IDE for live squiggles, or build the project explicitly:
+Realistic-looking API code that deliberately triggers ErrorOrX diagnostics. This project has **a solution of its own, [`samples/ErrorOrX.Samples.Diagnostics.slnx`](../ErrorOrX.Samples.Diagnostics.slnx)**, and is not listed in `ErrorOrX.slnx` — the source-generator-reported errors halt compilation, which is the entire point, and the main solution holds only projects that build clean, so its warnings gate can check all of it. Open the demo's solution in your IDE for live squiggles, or build the project explicitly:
 
 ```bash
 dotnet build samples/ErrorOrX.Samples.Diagnostics/ErrorOrX.Samples.Diagnostics.csproj

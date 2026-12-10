@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- `samples/ErrorOrX.Samples.Diagnostics`, which fails to build on purpose, has a solution of its own
+  (`samples/ErrorOrX.Samples.Diagnostics.slnx`) and is no longer listed in `ErrorOrX.slnx`.
 - `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
   asks for a package without assemblies (NU5128), and the generator assembly no longer contains the unused
   `DataReaderExtensions` helpers of ANcpLua.Roslyn.Utilities.Sources.
