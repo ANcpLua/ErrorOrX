@@ -9,12 +9,48 @@ Source generator converting `ErrorOr<T>` handlers into ASP.NET Core Minimal API 
 ```bash
 dotnet build ErrorOrX.slnx
 dotnet test --solution ErrorOrX.slnx # VERIFY
+dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug
 dotnet pack src/ErrorOrX/ErrorOrX.csproj -c Release
 dotnet pack src/ErrorOrX.Generators/ErrorOrX.Generators.csproj -c Release
 ```
 
+The first three commands are the gate before a push. The third is described under "Warnings" below; run
+`dotnet tool restore` once for it.
+
 > **Note**: The `# VERIFY` comment bypasses the MTP smart-test-filtering hook that blocks full suite runs. Always
 > include it for verification runs.
+
+## Warnings
+
+What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set that
+ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.0.0 since 2026-12-10; the set's spec is
+`docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`). The analyzer packages that
+`Directory.Build.targets` adds keep their own defaults: the set leaves their rules to this repository.
+`Directory.Build.props` treats warnings as errors in every configuration.
+
+- `dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug` builds the solution and runs Rider's inspections,
+  and fails on each warning or error of either. It is the third gate command above and the job of `warnings.yml`
+  (`.github/workflows/CLAUDE.md`). `dotnet-tools.json` pins both tools: `ref` (RefTrace) and `jb`, which `ref`
+  runs for Rider's part. Without `--gate` the command lists each finding with its engine and a link to the rule,
+  and `--files <file>...` limits the list to the files you changed. On this Mac the step took 34 to 40 s on
+  2026-12-10.
+- Fix a finding by a text edit where it is reported, then run again: the set holds rules whose fix is such an
+  edit, and the second run shows whether the fix brought a new finding.
+- A rule that is wrong for this repository is switched in `.editorconfig`, with the reason in a comment above the
+  key, so the decision stands in one place. On 2026-12-10 three keys differ from what the SDK ships: AL1700 (a
+  lambda that captures nothing is `static`) is a warning here, AL1201 is off for
+  `ErrorOrEndpointGenerator.Extractor.cs`, and Rider's `NotAccessedPositionalProperty.Local` is off under
+  `tests/`, where the records are payloads that record equality and `BeEquivalentTo` read.
+- No project file has a `NoWarn` (2026-12-10). A `NoWarn` hides a line from the build and from `ref warnings`
+  alike, so a new one takes a finding out of the gate without a trace. The entries the project files had until
+  then named rules the set turns off, rules that reported nothing, and three lines that were fixed at their
+  cause instead: NETSDK1023 (`DisableImplicitRoslynPackageReference` in `Directory.Build.props`), NU5128
+  (`lib/net11.0/_._` in the generator's package) and ERP022 (the generator no longer compiles
+  `Data/DataReaderExtensions.cs` of ANcpLua.Roslyn.Utilities.Sources).
+- `samples/ErrorOrX.Samples.Diagnostics` fails to build on purpose and has a solution of its own,
+  `samples/ErrorOrX.Samples.Diagnostics.slnx`. Rider's inspections report the demo's EOE diagnostics (9 errors
+  and 1 warning on 2026-12-10) for every solution that lists the project, also one that does not build it, so
+  `ErrorOrX.slnx` does not list it.
 
 ## What the Generator Does
 

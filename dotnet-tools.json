@@ -8,6 +8,20 @@
         "dotnet-stryker"
       ],
       "rollForward": false
+    },
+    "jetbrains.resharper.globaltools": {
+      "version": "2026.3.1",
+      "commands": [
+        "jb"
+      ],
+      "rollForward": false
+    },
+    "reftrace": {
+      "version": "0.17.1",
+      "commands": [
+        "ref"
+      ],
+      "rollForward": false
     }
   }
 }

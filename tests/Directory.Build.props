@@ -8,7 +8,5 @@
     <!-- Allow SDK to inject packages even with CPM -->
     <PropertyGroup>
         <CentralPackageVersionOverrideEnabled>true</CentralPackageVersionOverrideEnabled>
-        <!-- Test code doesn't need production-level analysis -->
-        <AnalysisLevel>none</AnalysisLevel>
     </PropertyGroup>
 </Project>

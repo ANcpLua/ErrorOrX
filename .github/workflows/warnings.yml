@@ -1,0 +1,33 @@
+name: Warnings
+
+# The warnings gate. `ref warnings --gate` builds ErrorOrX.slnx and runs Rider's inspections on it under
+# the shared rule set of ANcpLua.NET.Sdk, and fails on any warning or error of either engine. Both tools,
+# ref (RefTrace) and jb, are pinned in dotnet-tools.json. nuget-publish.yml calls this workflow before
+# it publishes.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  warnings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore local tools
+        run: dotnet tool restore
+
+      - name: Warnings
+        run: dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug

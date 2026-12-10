@@ -9,14 +9,13 @@ charset = utf-8
 trim_trailing_whitespace = true
 insert_final_newline = true
 
+# What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set
+# of ANcpLua.NET.Sdk (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk). This file holds what
+# differs from the set, each key with its reason above it, and the rules of the analyzer packages
+# that Directory.Build.targets adds, which the set leaves to this repository.
 [*.cs]
-# ANcpLua.Analyzers 2.0.0+ rule IDs
-dotnet_diagnostic.AL1700.severity = warning # Prefer static lambda
-
-# CA1062: Validate arguments of public methods — Roslyn callbacks guarantee non-null
-dotnet_diagnostic.CA1062.severity = none
-# CA1308: Normalize strings to uppercase — lowercase is standard for URL routes
-dotnet_diagnostic.CA1308.severity = none
+# A lambda that captures nothing is marked static in this repository; the SDK lists AL1700 as a suggestion.
+dotnet_diagnostic.AL1700.severity = warning
 
 # Meziantou — suppress opinionated style rules
 dotnet_diagnostic.MA0002.severity = none # StringBuilder — generator code uses IndentedTextWriter
@@ -41,70 +40,15 @@ dotnet_diagnostic.MA0028.severity = none # Optimize StringBuilder — interpolat
 dotnet_diagnostic.RCS1084.severity = none
 
 # ============================================================================
-# IDE Suggestion-Level Rules Rationale
+# Tests
 # ============================================================================
-# Pattern matching rules (IDE0019, IDE0020, IDE0078, IDE0083, IDE0170) are
-# intentionally set to "suggestion" rather than "warning" because:
-#
-# 1. Source Generator Constraints: ErrorOrX.Generators targets netstandard2.0
-#    for Roslyn analyzer compatibility. Some pattern matching features have
-#    limited support or different behavior in older language versions.
-#
-# 2. Generated Code Stability: The generator emits code targeting multiple
-#    .NET versions. Using simpler constructs (explicit casts, null checks)
-#    ensures broader compatibility and predictable behavior.
-#
-# 3. Auto-fixable: These are style preferences, not correctness issues.
-#    Developers can apply fixes individually when appropriate.
-#
-# Do NOT escalate these to "warning" - the current severity is intentional.
-# ============================================================================
-
-# Pattern matching style rules (auto-fixable)
-dotnet_diagnostic.IDE0019.severity = suggestion # Use pattern matching to avoid 'as' followed by null check
-dotnet_diagnostic.IDE0020.severity = suggestion # Use pattern matching to avoid 'is' check followed by cast
-dotnet_diagnostic.IDE0078.severity = suggestion # Use pattern matching
-dotnet_diagnostic.IDE0083.severity = suggestion # Use pattern matching (not null)
-dotnet_diagnostic.IDE0170.severity = suggestion # Simplify property pattern
-csharp_style_prefer_pattern_matching = true:suggestion
-csharp_style_prefer_not_pattern = true:suggestion
-csharp_style_prefer_extended_property_pattern = true:suggestion
-
-# ============================================================================
-# Test Project Suppressions
-# ============================================================================
-# Test code intentionally uses patterns that trigger warnings in production code.
-# These are suppressed for test files only.
 
 [tests/**/*.cs]
-resharper_nullable_warning_suppression_is_used_highlighting = none
+# The records in the tests are payloads: record equality and AwesomeAssertions' BeEquivalentTo read their properties, which Rider does not count.
 resharper_not_accessed_positional_property_local_highlighting = none
-resharper_possible_multiple_enumeration_highlighting = none
-resharper_return_value_of_pure_method_is_not_used_highlighting = none
-resharper_redundant_nullable_warning_suppression_highlighting = none
-
-[**/src/**/*.cs]
-# CA1859 requires concrete types for private methods; ReSharper suggests the opposite
-resharper_parameter_type_can_be_enumerable_local_highlighting = none
-resharper_suggest_base_type_for_parameter_highlighting = none
 
 # ============================================================================
-# Samples / DiagnosticsDemos Suppressions
-# ============================================================================
-# Demo files exist to *demonstrate* ErrorOrX diagnostics (EOE0xx). They
-# intentionally trip patterns that the production analyzer suite would flag
-# as cleanup. Suppressing here keeps the samples build green without papering
-# over real issues in src/ or tests/.
-[samples/**/*.cs]
-dotnet_diagnostic.CA1034.severity = none # Nested types — demos co-locate DTOs for one-file-per-diagnostic clarity
-dotnet_diagnostic.CA1052.severity = none # Static holder — EOE002 demos a non-static (broken) handler shape
-dotnet_diagnostic.CA1054.severity = none # URI parameter as string — demo DTOs keep examples literal
-dotnet_diagnostic.CA1056.severity = none # URI property as string — same as CA1054
-dotnet_diagnostic.IDE0060.severity = none # Unused parameter — demo handlers are stubs that exist to bind/trigger diagnostics
-dotnet_diagnostic.IDE1006.severity = none # s_ prefix — demo fields use plain `_field` over s_ convention
-
-# ============================================================================
-# Generator-Specific Suppressions
+# Single files
 # ============================================================================
 
 # Extractor.cs: AL1201 flags foreach-over-GetAttributes() loops, suggesting

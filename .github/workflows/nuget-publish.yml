@@ -15,7 +15,14 @@ permissions:
   id-token: write  # Required for NuGet trusted publishing
 
 jobs:
+  # The warnings gate (warnings.yml) runs on the tagged commit too: no release with a warning.
+  warnings:
+    uses: ./.github/workflows/warnings.yml
+    permissions:
+      contents: read
+
   publish:
+    needs: warnings
     runs-on: ubuntu-latest
     environment: nuget  # Environment for trusted publishing
     steps:

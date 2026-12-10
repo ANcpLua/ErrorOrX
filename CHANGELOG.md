@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Raise `ANcpLua.NET.Sdk` / `ANcpLua.NET.Sdk.Web` `4.1.0` -> `5.0.0`, which brings the shared rule set: one
+  decision per rule for the compiler, the .NET analyzers and Rider's inspections. The gate runs
+  `ref warnings --gate` on it, locally and in the new `warnings.yml`, which `nuget-publish.yml` calls before it
+  publishes. `ref` (RefTrace 0.17.1) and `jb` (2026.3.1) are pinned in `dotnet-tools.json`.
 - `samples/ErrorOrX.Samples.Diagnostics`, which fails to build on purpose, has a solution of its own
   (`samples/ErrorOrX.Samples.Diagnostics.slnx`) and is no longer listed in `ErrorOrX.slnx`.
 - `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
