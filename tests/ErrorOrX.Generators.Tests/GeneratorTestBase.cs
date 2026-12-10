@@ -1,3 +1,4 @@
+using System.Globalization;
 using ANcpLua.Roslyn.Utilities.Testing;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
@@ -112,7 +113,12 @@ public abstract class GeneratorTestBase
                 .Select(static f => new { f.HintName, Source = f.Content })
                 .OrderBy(static s => s.HintName, StringComparer.Ordinal),
             Diagnostics = result.Diagnostics
-                .Select(static d => new { d.Id, Severity = d.Severity.ToString(), Message = d.GetMessage() })
+                .Select(static d => new
+                {
+                    d.Id,
+                    Severity = d.Severity.ToString(),
+                    Message = d.GetMessage(CultureInfo.InvariantCulture)
+                })
                 .OrderBy(static d => d.Id, StringComparer.Ordinal)
         }).UseDirectory("Snapshots");
 
@@ -135,7 +141,12 @@ public abstract class GeneratorTestBase
                 .Select(static f => new { f.HintName, Source = f.Content })
                 .OrderBy(static s => s.HintName, StringComparer.Ordinal),
             Diagnostics = result.Diagnostics
-                .Select(static d => new { d.Id, Severity = d.Severity.ToString(), Message = d.GetMessage() })
+                .Select(static d => new
+                {
+                    d.Id,
+                    Severity = d.Severity.ToString(),
+                    Message = d.GetMessage(CultureInfo.InvariantCulture)
+                })
                 .OrderBy(static d => d.Id, StringComparer.Ordinal)
         }).UseDirectory("Snapshots");
     }

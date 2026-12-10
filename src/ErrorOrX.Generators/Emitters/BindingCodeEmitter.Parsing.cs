@@ -29,13 +29,8 @@ internal static partial class BindingCodeEmitter
                 return paramName + ".Value";
             if (param is { IsNullable: false, IsNonNullableValueType: false })
                 return paramName + "!";
-            if (source is ParameterSource.Service or ParameterSource.KeyedService
-            && param is { IsNullable: false, IsNonNullableValueType: false, HasDefaultValue: true })
-        {
-            return paramName + "!";
-        }
 
-        return paramName;
+            return paramName;
         }
 
         if (source is ParameterSource.Query or ParameterSource.Header

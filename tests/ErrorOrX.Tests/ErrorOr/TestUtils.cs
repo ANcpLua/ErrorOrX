@@ -1,10 +1,12 @@
+using System.Globalization;
+
 namespace ErrorOrX.Tests.ErrorOr;
 
 public static class Convert
 {
     public static ErrorOr<string> ToString(int num)
     {
-        return num.ToString();
+        return num.ToString(CultureInfo.InvariantCulture);
     }
 
     public static ErrorOr<int> ToInt(string str)

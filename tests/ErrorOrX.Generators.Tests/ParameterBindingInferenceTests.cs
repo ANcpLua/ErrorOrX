@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ErrorOrX.Generators.Tests;
 
 /// <summary>
@@ -196,8 +198,8 @@ public class ParameterBindingInferenceTests : GeneratorTestBase
 
         result.Diagnostics.Should().ContainSingle(static d => d.Id == "EOE021");
         var diagnostic = result.Diagnostics.First(static d => d.Id == "EOE021");
-        diagnostic.GetMessage().Should().Contain("filter");
-        diagnostic.GetMessage().Should().Contain(httpMethod.ToUpperInvariant());
+        diagnostic.GetMessage(CultureInfo.InvariantCulture).Should().Contain("filter");
+        diagnostic.GetMessage(CultureInfo.InvariantCulture).Should().Contain(httpMethod.ToUpperInvariant());
     }
 
     [Fact]

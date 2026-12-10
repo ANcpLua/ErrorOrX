@@ -98,19 +98,15 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
 
         // Custom HttpContent with Transfer-Encoding: chunked so TestServer sees ContentLength == null
         // while IHttpRequestBodyDetectionFeature.CanHaveBody is true.
-        using var requiredReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json")
-        {
-            Content = new UnknownLengthJsonContent(new TestDto("streamed-req"))
-        };
+        using var requiredReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json");
+        requiredReq.Content = new UnknownLengthJsonContent(new TestDto("streamed-req"));
         requiredReq.Headers.TransferEncodingChunked = true;
         var requiredResp = await Client.SendAsync(requiredReq, ct);
         requiredResp.StatusCode.Should().Be(HttpStatusCode.OK);
         (await requiredResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("streamed-req");
 
-        using var optionalReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json-optional")
-        {
-            Content = new UnknownLengthJsonContent(new TestDto("streamed-opt"))
-        };
+        using var optionalReq = new HttpRequestMessage(HttpMethod.Post, "/parity/body-json-optional");
+        optionalReq.Content = new UnknownLengthJsonContent(new TestDto("streamed-opt"));
         optionalReq.Headers.TransferEncodingChunked = true;
         var optionalResp = await Client.SendAsync(optionalReq, ct);
         optionalResp.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -337,10 +333,8 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
 
         using var req = new HttpRequestMessage(
             HttpMethod.Post,
-            "/parity/custom-binding?optionalCode=C-99&setIds=5&setIds=2&setIds=5")
-        {
-            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")])
-        };
+            "/parity/custom-binding?optionalCode=C-99&setIds=5&setIds=2&setIds=5");
+        req.Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")]);
         req.Headers.Add("X-Code", "C-10");
 
         var response = await Client.SendAsync(req, ct);
@@ -352,10 +346,8 @@ public sealed class MinimalApiParityTests : IntegrationTestBase
         enumFormResp.StatusCode.Should().Be(HttpStatusCode.OK);
         (await enumFormResp.Content.ReadFromJsonAsync<string>(ct)).Should().Be("Desc");
 
-        using var badHeaderReq = new HttpRequestMessage(HttpMethod.Post, "/parity/custom-binding")
-        {
-            Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")])
-        };
+        using var badHeaderReq = new HttpRequestMessage(HttpMethod.Post, "/parity/custom-binding");
+        badHeaderReq.Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("formCode", "C-20")]);
         badHeaderReq.Headers.Add("X-Code", "invalid");
 
         var badResp = await Client.SendAsync(badHeaderReq, ct);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 
 namespace ErrorOrX.Generators.Tests;
@@ -149,8 +150,10 @@ public class DiagnosticLocationTests : GeneratorTestBase
         using var result = await RunAsync(Source);
 
         var diagnostic = result.Diagnostics
-            .Single(static d => d.Id == "EOE007" && d.GetMessage().Contains("Todo", StringComparison.Ordinal) &&
-                                !d.GetMessage().Contains("ProblemDetails", StringComparison.Ordinal));
+            .Single(static d => d.Id == "EOE007" &&
+                                d.GetMessage(CultureInfo.InvariantCulture).Contains("Todo", StringComparison.Ordinal) &&
+                                !d.GetMessage(CultureInfo.InvariantCulture)
+                                    .Contains("ProblemDetails", StringComparison.Ordinal));
         AssertPointsAt(diagnostic, Source, "GetById");
     }
 

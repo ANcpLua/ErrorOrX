@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
+  asks for a package without assemblies (NU5128), and the generator assembly no longer contains the unused
+  `DataReaderExtensions` helpers of ANcpLua.Roslyn.Utilities.Sources.
+
+### Fixed
+
+- `BindingCodeEmitter.BuildArgumentExpression` had a branch for service parameters inside its route branch that
+  could not run. It is removed; the generated code is the same.
+
 ## [7.2.0] - 2026-12-09
 
 ### Changed

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ErrorOrX.Tests.ErrorOr;
 
 /// <summary>
@@ -15,7 +17,7 @@ public class ErrorOrChainingTests
         ErrorOr<int> result = 42;
 
         // Act
-        var transformed = result.Then(static value => value.ToString());
+        var transformed = result.Then(static value => value.ToString(CultureInfo.InvariantCulture));
 
         // Assert
         transformed.IsError.Should().BeFalse();
@@ -30,7 +32,7 @@ public class ErrorOrChainingTests
         ErrorOr<int> result = error;
 
         // Act
-        var transformed = result.Then(static value => value.ToString());
+        var transformed = result.Then(static value => value.ToString(CultureInfo.InvariantCulture));
 
         // Assert
         transformed.IsError.Should().BeTrue();

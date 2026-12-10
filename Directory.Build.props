@@ -17,6 +17,10 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <NoWarn>$(NoWarn);NETSDK1023</NoWarn>
+        <!-- ErrorOrX.Analyzers, ErrorOrX.Generators and ErrorOrX.Generators.Tests reference
+             Microsoft.CodeAnalysis.CSharp themselves, at the version in Version.props. ANcpLua.NET.Sdk
+             would add the same package once more for a project it takes for an analyzer or a generator,
+             and the .NET SDK reports the pair as NETSDK1023. -->
+        <DisableImplicitRoslynPackageReference>true</DisableImplicitRoslynPackageReference>
     </PropertyGroup>
 </Project>

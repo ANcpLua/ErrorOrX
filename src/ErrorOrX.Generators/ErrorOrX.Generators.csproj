@@ -11,29 +11,6 @@
         <IncludeBuildOutput>false</IncludeBuildOutput>
         <IsRoslynComponent>true</IsRoslynComponent>
         <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-        <!--
-            NU5128: NuGet warns that the dependency group (net11.0) has no matching lib/ folder.
-            This is a false positive for source generator packages: the DLLs are correctly placed
-            in analyzers/dotnet/cs/ (not lib/), and the dependency group exists solely to ensure
-            consuming projects receive the ErrorOrX runtime package transitively.
-            See: https://github.com/NuGet/Home/issues/8583
-
-            RS1038: Roslyn warns that compiler extensions (generators) and diagnostic analyzers
-            coexist in the same assembly. This is intentional: DiagnosticAnalyzers provide real-time
-            IDE feedback (squiggles as you type), which IIncrementalGenerator cannot deliver.
-            Splitting into separate assemblies would double packaging complexity and break shared
-            code (Descriptors.cs, RouteValidator, WellKnownTypes) used by both.
-
-            ERP022: ErrorProne.NET flags exception-swallowing exit points in content files from
-            ANcpLua.Roslyn.Utilities.Sources (AsyncBatchingWorkQueue, IncrementalValuesProviderExtensions).
-            These are deliberate try/catch patterns in resilient infrastructure code.
-            .editorconfig cannot suppress diagnostics in NuGet cache paths.
-
-            RS1035: ANcpLua.Roslyn.Utilities.Sources contains environment-variable checks in
-            source-package infrastructure; suppress here until the upstream package removes that
-            analyzer-host API usage.
-        -->
-        <NoWarn>$(NoWarn);NU5128;RS1038;ERP022;RS1035</NoWarn>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
         <IncludeSymbols>false</IncludeSymbols>
@@ -50,6 +27,11 @@
         from the generator. Excluding them keeps the project RS0030-clean without
         suppressing the rule project-wide (which would mask a real banned-API hit if
         we ever wrote one ourselves).
+
+        Data/DataReaderExtensions.cs goes the same way: the generator reads no IDataReader,
+        and the file's catch-all in DbValue.ToString() is the one place ErrorProne.NET
+        reports ERP022 for (ANcpLua.Roslyn.Utilities.Sources 5.1.0, measured 2026-12-10).
+        Without the file ERP022 stays on for the generator's own code.
     -->
     <ItemGroup>
         <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Async/AsyncSequenceExtensions.cs"/>
@@ -59,6 +41,7 @@
         <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Polyfills/TimeProvider/TimeProvider.cs"/>
         <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Caching/ExpiringCache.cs"/>
         <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Text/ByteSize.cs"/>
+        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Data/DataReaderExtensions.cs"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -74,6 +57,12 @@
         <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all"/>
     </ItemGroup>
 
+    <!--
+        The nuspec puts the generator into analyzers/dotnet/cs and names ErrorOrX as a dependency for
+        net11.0, so a consumer gets the runtime package with it. lib/net11.0/_._ is the empty file NuGet
+        asks for when a dependency group has no assembly of its framework (NU5128, scenario 2 of
+        learn.microsoft.com/nuget/reference/errors-and-warnings/nu5128).
+    -->
     <PropertyGroup>
         <NuspecFile>ErrorOrX.Generators.nuspec</NuspecFile>
         <NuspecBasePath>$(MSBuildProjectDirectory)</NuspecBasePath>

@@ -43,7 +43,7 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         {
             // A Delegate handler would be wrapped by RequestDelegateFactory; the RequestDelegate overloads keep it.
             endpoint.RequestDelegate.Should().NotBeNull();
-            endpoint.RequestDelegate!.Method.Should().BeSameAs(endpoint.Metadata.GetMetadata<MethodInfo>(),
+            endpoint.RequestDelegate.Method.Should().BeSameAs(endpoint.Metadata.GetMetadata<MethodInfo>(),
                 endpoint.DisplayName);
         }
     }
@@ -92,14 +92,14 @@ public sealed class EndpointMetadataTests : IClassFixture<IntegrationTestAppFact
         var asParamsBody = GeneratedEndpoints().Single(static e => e.RoutePattern.RawText == "/parity/as-params-body/{id}");
         var acceptsBody = asParamsBody.Metadata.GetMetadata<IAcceptsMetadata>();
         acceptsBody.Should().NotBeNull();
-        acceptsBody!.RequestType.Should().Be(typeof(TestDto));
+        acceptsBody.RequestType.Should().Be(typeof(TestDto));
         acceptsBody.ContentTypes.Should().Contain("application/json");
 
         // Plain [FromForm] endpoints accept both multipart/form-data and application/x-www-form-urlencoded.
         var formEndpoint = GeneratedEndpoints().Single(static e => e.RoutePattern.RawText == "/parity/form");
         var acceptsForm = formEndpoint.Metadata.GetMetadata<IAcceptsMetadata>();
         acceptsForm.Should().NotBeNull();
-        acceptsForm!.ContentTypes.Should().Contain("multipart/form-data");
+        acceptsForm.ContentTypes.Should().Contain("multipart/form-data");
         acceptsForm.ContentTypes.Should().Contain("application/x-www-form-urlencoded");
 
         // [ProducesError(422, ...)] exposes 422 and 500 in OpenAPI fallback metadata.

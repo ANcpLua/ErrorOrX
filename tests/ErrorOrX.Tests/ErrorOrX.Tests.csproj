@@ -3,7 +3,6 @@
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
         <RootNamespace>ErrorOrX.Tests</RootNamespace>
-        <NoWarn>$(NoWarn);CS0436;CS1591</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="xunit.v3.mtp-v2"/>
