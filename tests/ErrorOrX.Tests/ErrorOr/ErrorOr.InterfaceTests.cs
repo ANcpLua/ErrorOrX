@@ -172,7 +172,7 @@ public class ErrorOrInterfaceTests
         var actualPerson = errorOr.SuccessValue;
 
         // Assert
-        actualPerson.Should().Be(expectedPerson);
+        actualPerson.Should().BeSameAs(expectedPerson);
     }
 
     [Fact]

@@ -166,7 +166,7 @@ public class ErrorOrInstantiationTests
 
         // Assert
         errorOr.IsError.Should().BeFalse();
-        errorOr.SuccessValue.Should().Be(result);
+        errorOr.SuccessValue.Should().BeSameAs(result);
     }
 
     [Fact]
