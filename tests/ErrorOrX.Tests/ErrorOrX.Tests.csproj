@@ -1,7 +1,8 @@
-<Project Sdk="ANcpLua.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
+        <UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>
         <RootNamespace>ErrorOrX.Tests</RootNamespace>
     </PropertyGroup>
     <ItemGroup>

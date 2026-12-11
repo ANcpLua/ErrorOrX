@@ -1,7 +1,9 @@
 <Project>
-    <!-- ANcpLua.Analyzers comes from ANcpLua.NET.Sdk's GlobalPackageReference (single source of truth).
-         Other analyzers below are not in the SDK and must be added per-project here. -->
+    <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk 6 adds no package,
+         so ANcpLua.Analyzers and the banned-API analyzer, which 5.x added, are listed here with the others. -->
     <ItemGroup>
+        <PackageReference Include="ANcpLua.Analyzers" PrivateAssets="all"/>
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.CoreAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.Structs" PrivateAssets="all"/>
         <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all"/>
@@ -12,5 +14,15 @@
         <!-- Union rules (FP0404, FP0501-FP0503) on every match over ErrorOr<T> and the functional-core
              rules on types marked [Fprog.FunctionalCore]. -->
         <PackageReference Include="ANcpLua.Fprog.Analyzers" PrivateAssets="all" GeneratePathProperty="true"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- RS0030 reports a call to an API the list bans. -->
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false"/>
+        <!-- ANcpLua.Analyzers AL1600-AL1602 read the version files: a literal version in a project or in
+             Directory.Packages.props, a Version.props nobody imports, a $(…Version) Version.props does not define. -->
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)Directory.Packages.props" Visible="false"/>
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)Directory.Build.props" Visible="false"/>
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)Version.props" Visible="false"/>
     </ItemGroup>
 </Project>

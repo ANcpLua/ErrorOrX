@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # SDK adoption + held-back drift audit.
-# Bash 3.2-compatible (works on macOS dev boxes and GitHub Actions ubuntu).
+# Bash 3.2-compatible (works on macOS dev boxes and GitHub Actions ubuntu). Needs `dotnet` on PATH:
+# whether the SDK reaches a project is read from the project's evaluation.
 #
 # Inputs (env):
 #   SDK_NAME                  e.g. "ANcpLua.NET.Sdk"
-#   ALLOW_MICROSOFT_NET_SDK   newline-separated exact csproj paths exempt (Nuke, fixtures)
+#   ALLOW_WITHOUT_SDK         newline-separated csproj path globs the SDK need not reach (Nuke, fixtures)
 #   HELD_BACK                 newline-separated "path|reason" — known not-yet-migrated
 #   BANNED_PACKAGES           newline-separated package IDs the SDK forbids
 #   SDK_PIN_PACKAGES          newline-separated msbuild-sdk IDs to freshness-check
@@ -28,7 +29,7 @@ allow=()
 while IFS= read -r line; do
   [ -z "$line" ] && continue
   allow+=("$line")
-done <<< "${ALLOW_MICROSOFT_NET_SDK:-}"
+done <<< "${ALLOW_WITHOUT_SDK:-}"
 
 is_allowlisted() {
   # Each allowlist entry is a bash case-glob. `*` matches across `/`, so
@@ -75,22 +76,36 @@ done < <(find . -name "*.csproj" \
   | sed 's|^\./||' | sort)
 
 # ── 2. classify each csproj ───────────────────────────────────────────────
+# Since ANcpLua.NET.Sdk 6.0 every project keeps Microsoft.NET.Sdk (or .Web) and the root
+# Directory.Build.props names <Sdk Name="ANcpLua.NET.Sdk" />. A project the SDK reaches evaluates with
+# AnalysisMode None, the rule set's value (the SDK's README, "Moving to 6.0", step 6). A nested
+# Directory.Build.props that does not import the root one leaves its projects without the SDK, and the
+# build says nothing about it; a project that still names ANcpLua.NET.Sdk as its own SDK (the 5.x form)
+# fails with ANCPSDK003.
 for csproj in "${all_csproj[@]+"${all_csproj[@]}"}"; do
   sdk_attr=$(grep -oE '<Project Sdk="[^"]+"' "$csproj" 2>/dev/null | head -1 | sed 's/<Project Sdk="//;s/"$//' || true)
+  reason=""
   case "$sdk_attr" in
     ANcpLua.NET.Sdk*)
-      if is_held_back "$csproj"; then
-        resolved_held_back+=("$csproj")
-      fi
+      reason="names \`$sdk_attr\` as its project SDK (5.x form, ANCPSDK003 on 6.0)"
       ;;
-    Microsoft.NET.Sdk*)
-      if is_allowlisted "$csproj" || is_held_back "$csproj"; then
-        :
-      else
-        drift_csproj+=("$csproj")
+    *)
+      analysis_mode=$(dotnet msbuild "$csproj" -getProperty:AnalysisMode -nologo 2>/dev/null | tr -d '\r' || true)
+      if [ "$analysis_mode" != "None" ]; then
+        reason="is not reached by \`${SDK_NAME:-ANcpLua.NET.Sdk}\` (AnalysisMode='$analysis_mode')"
       fi
       ;;
   esac
+
+  if [ -z "$reason" ]; then
+    if is_held_back "$csproj"; then
+      resolved_held_back+=("$csproj")
+    fi
+  elif is_allowlisted "$csproj" || is_held_back "$csproj"; then
+    :
+  else
+    drift_csproj+=("\`$csproj\` $reason and is neither allowlisted nor held-back")
+  fi
 
   # hardcoded <Version>X.Y.Z</Version> — but allow the VersionPrefix conditional pattern
   if grep -qE '<Version>[0-9]' "$csproj" 2>/dev/null; then
@@ -160,10 +175,10 @@ out="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
   echo
   echo "## Drift"
   if [ ${#drift_csproj[@]} -eq 0 ]; then
-    echo "_None — every csproj outside the allowlist is on the SDK._"
+    echo "_None — the SDK reaches every csproj outside the allowlist._"
   else
     echo
-    for p in "${drift_csproj[@]}"; do echo "- \`$p\` uses \`Microsoft.NET.Sdk\` and is neither allowlisted nor held-back"; done
+    for p in "${drift_csproj[@]}"; do echo "- $p"; done
   fi
   echo
   echo "## Held-back (tracked debt)"
@@ -177,7 +192,7 @@ out="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
   if [ ${#resolved_held_back[@]} -eq 0 ]; then
     echo "_None._"
   else
-    for p in "${resolved_held_back[@]}"; do echo "- \`$p\` is now on the SDK"; done
+    for p in "${resolved_held_back[@]}"; do echo "- \`$p\` is now reached by the SDK"; done
   fi
   echo
   echo "## Banned packages"
@@ -205,7 +220,7 @@ out="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 # ── 6. exit code ──────────────────────────────────────────────────────────
 fail=0
 if [ ${#drift_csproj[@]} -gt 0 ]; then
-  echo "::error::${#drift_csproj[@]} csproj(s) drifted off the SDK"
+  echo "::error::${#drift_csproj[@]} csproj(s) not reached by the SDK"
   fail=1
 fi
 new_banned=()
@@ -217,7 +232,7 @@ if [ ${#new_banned[@]} -gt 0 ]; then
   fail=1
 fi
 if [ ${#resolved_held_back[@]} -gt 0 ]; then
-  echo "::warning::${#resolved_held_back[@]} held-back csproj(s) now on SDK — drop from HELD_BACK"
+  echo "::warning::${#resolved_held_back[@]} held-back csproj(s) now reached by the SDK — drop from HELD_BACK"
 fi
 if [ ${#stale_pins[@]} -gt 0 ]; then
   echo "::warning::${#stale_pins[@]} SDK pin(s) behind nuget.org latest"

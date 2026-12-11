@@ -1,10 +1,9 @@
 <Project>
-    <PropertyGroup>
-        <DirectoryBuildPropsImported>true</DirectoryBuildPropsImported>
-    </PropertyGroup>
+    <!-- ANcpLua.NET.Sdk: build and restore defaults, the language conventions and the shared rule set for every
+         project; global.json pins its version under msbuild-sdks. -->
+    <Sdk Name="ANcpLua.NET.Sdk"/>
 
     <PropertyGroup>
-        <Deterministic>true</Deterministic>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <Authors>ANcpLua</Authors>
         <Copyright>Copyright (c) 2025 Alexander Nachtmann</Copyright>
@@ -14,11 +13,12 @@
         <RepositoryType>git</RepositoryType>
     </PropertyGroup>
 
-    <PropertyGroup>
-        <!-- ErrorOrX.Analyzers, ErrorOrX.Generators and ErrorOrX.Generators.Tests reference
-             Microsoft.CodeAnalysis.CSharp themselves, at the version in Version.props. ANcpLua.NET.Sdk
-             would add the same package once more for a project it takes for an analyzer or a generator,
-             and the .NET SDK reports the pair as NETSDK1023. -->
-        <DisableImplicitRoslynPackageReference>true</DisableImplicitRoslynPackageReference>
-    </PropertyGroup>
+    <!-- Global usings that ANcpLua.NET.Sdk added until 5.1 and 6.0 leaves to the repository: files of the
+         generator, the runtime library, the sample and the tests use StringBuilder, CultureInfo or the nullable
+         attributes without a using of their own. -->
+    <ItemGroup>
+        <Using Include="System.Diagnostics.CodeAnalysis"/>
+        <Using Include="System.Globalization"/>
+        <Using Include="System.Text"/>
+    </ItemGroup>
 </Project>

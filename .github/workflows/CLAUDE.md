@@ -10,7 +10,7 @@ CI/CD workflows for ErrorOrX.
 | `warnings.yml`       | PR / push to `main`, called by `nuget-publish.yml` | **Gate**: `ref warnings --gate` builds `ErrorOrX.slnx` and runs Rider's inspections; fails on any warning or error of either (root `CLAUDE.md`, "Warnings") |
 | `aot-publish.yml`    | PR / push to `main`  | **Gate**: Native AOT publish of a package-based sample; fails on any trim/AOT `ILxxxx` warning, then runs the binary and fails unless its requests return the expected codes |
 | `version-check.yml`  | PR / push            | Audits version consistency                                        |
-| `sdk-hardening.yml`  | PR / push            | Audits `ANcpLua.NET.Sdk` usage / hardening                        |
+| `sdk-hardening.yml`  | 4x daily, PR touching project or SDK files | Audits `ANcpLua.NET.Sdk` adoption: fails when a project evaluates without the SDK (`AnalysisMode` other than `None`) or still names it as its project SDK, or on a banned package; warns when the `global.json` pin is behind nuget.org |
 
 There is **no** `ci.yml` or `release.yml`. Publishing happens on tag push via `nuget-publish.yml`; a GitHub
 release must still be created manually afterwards (`gh release create vX.Y.Z --generate-notes`).

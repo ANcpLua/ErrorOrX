@@ -1,4 +1,4 @@
-<Project Sdk="ANcpLua.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
     <Import Project="../../src/ErrorOrX.Generators/build/ErrorOrX.Generators.props"/>
 

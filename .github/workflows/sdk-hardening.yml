@@ -10,6 +10,7 @@ on:
     paths:
       - '**/*.csproj'
       - 'global.json'
+      - '**/Directory.Build.props'
       - 'Directory.Packages.props'
       - '.github/workflows/sdk-hardening.yml'
       - '.github/scripts/sdk-hardening.sh'
@@ -27,10 +28,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The audit evaluates each project to see whether ANcpLua.NET.Sdk reaches it (sdk-hardening.sh, step 2).
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
       - name: Audit SDK adoption
         env:
           SDK_NAME: ANcpLua.NET.Sdk
-          ALLOW_MICROSOFT_NET_SDK: ''
+          ALLOW_WITHOUT_SDK: ''
           HELD_BACK: ''
           BANNED_PACKAGES: |
             PolySharp
@@ -38,5 +45,4 @@ jobs:
             Microsoft.NET.Test.Sdk
           SDK_PIN_PACKAGES: |
             ANcpLua.NET.Sdk
-            ANcpLua.NET.Sdk.Web
         run: bash .github/scripts/sdk-hardening.sh

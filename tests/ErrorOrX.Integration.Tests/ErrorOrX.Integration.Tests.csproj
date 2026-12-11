@@ -1,8 +1,9 @@
-<Project Sdk="ANcpLua.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
         <TargetFramework>net11.0</TargetFramework>
         <OutputType>Exe</OutputType>
+        <UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>
         <RootNamespace>ErrorOrX.Integration.Tests</RootNamespace>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
         <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)\GeneratedFiles</CompilerGeneratedFilesOutputPath>

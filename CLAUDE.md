@@ -23,10 +23,14 @@ The first three commands are the gate before a push. The third is described unde
 ## Warnings
 
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set that
-ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.21 since 2026-12-11; the set's spec is
-`docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`). The analyzer packages that
-`Directory.Build.targets` adds keep their own defaults: the set leaves their rules to this repository.
-`Directory.Build.props` treats warnings as errors in every configuration.
+ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`).
+Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
+`Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, and `global.json` pins
+the version under `msbuild-sdks`, where Dependabot's `ancplua-sdk` group bumps it. The SDK sets defaults and adds no
+package: `Directory.Build.targets` adds every analyzer package, ANcpLua.Analyzers and the banned-API analyzer with
+`BannedSymbols.txt` among them, and they keep their own defaults: the set leaves their rules to this repository.
+`Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
+`System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
 
 - `dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug` builds the solution and runs Rider's inspections,
   and fails on each warning or error of either. It is the third gate command above and the job of `warnings.yml`
@@ -37,9 +41,9 @@ ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.21 since 2026-12-11; 
 - Fix a finding by a text edit where it is reported, then run again: the set holds rules whose fix is such an
   edit, and the second run shows whether the fix brought a new finding.
 - A rule that is wrong for this repository is switched in `.editorconfig`, with the reason in a comment above the
-  key, so the decision stands in one place. On 2026-12-11 three keys differ from what the SDK ships: AL1700 (a
-  lambda that captures nothing is `static`) is a warning here, AL1201 is off for
-  `ErrorOrEndpointGenerator.Extractor.cs`, and Rider's `NotAccessedPositionalProperty.Local` is off for
+  key, so the decision stands in one place. On 2026-12-11 three keys hold this repository's decision against what
+  the SDK or an analyzer package may ship: AL1700 (a lambda that captures nothing is `static`) is a warning here,
+  AL1201 is off for `ErrorOrEndpointGenerator.Extractor.cs`, and Rider's `NotAccessedPositionalProperty.Local` is off for
   `ErrorOr.EqualityTests.cs`, whose tests tell two `Person` records apart by `Name` through the record's `Equals`,
   which Rider does not count as a read (without the key the gate reported that one line on 2026-12-11). A Rider key
   goes in `.editorconfig`: a higher-level `.globalconfig` does not override it for `jb` (the set's spec). SDK 5.1.21
@@ -50,9 +54,9 @@ ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.21 since 2026-12-11; 
 - No project file has a `NoWarn` (2026-12-10). A `NoWarn` hides a line from the build and from `ref warnings`
   alike, so a new one takes a finding out of the gate without a trace. The entries the project files had until
   then named rules the set turns off, rules that reported nothing, and three lines that were fixed at their
-  cause instead: NETSDK1023 (`DisableImplicitRoslynPackageReference` in `Directory.Build.props`), NU5128
-  (`lib/net11.0/_._` in the generator's package) and ERP022 (the generator no longer compiles
-  `Data/DataReaderExtensions.cs` of ANcpLua.Roslyn.Utilities.Sources).
+  cause instead: NETSDK1023 (the duplicate Microsoft.CodeAnalysis.CSharp that SDK 5.x added to analyzer and generator
+  projects; 6.0 adds no package), NU5128 (`lib/net11.0/_._` in the generator's package) and ERP022 (the generator no
+  longer compiles `Data/DataReaderExtensions.cs` of ANcpLua.Roslyn.Utilities.Sources).
 - `samples/ErrorOrX.Samples.Diagnostics` fails to build on purpose and has a solution of its own,
   `samples/ErrorOrX.Samples.Diagnostics.slnx`. Rider's inspections report the demo's EOE diagnostics (9 errors
   and 1 warning on 2026-12-10) for every solution that lists the project, also one that does not build it, so
@@ -287,10 +291,11 @@ tests/
 |----------------------------------|--------------------------------------------------------|---------------------------------|
 | ANcpLua.Roslyn.Utilities.Sources | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Incremental generator utilities |
 | ANcpLua.Roslyn.Utilities.Testing | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Generator testing framework     |
-| ANcpLua.Analyzers                | ANcpLua.NET.Sdk (`global.json` `msbuild-sdks`)         | Code quality analyzers          |
+| ANcpLua.Analyzers                | `Version.props` `ANcpLuaAnalyzersVersion`              | Code quality analyzers          |
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | `Version.props` `BannedApiAnalyzersVersion`   | RS0030 on `BannedSymbols.txt`   |
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
 | xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |
-| AwesomeAssertions                | ANcpLua.NET.Sdk                                        | Fluent assertions               |
+| AwesomeAssertions                | `Version.props` `AwesomeAssertionsVersion`             | Fluent assertions               |
 | ANcpLua.Fprog.Analyzers          | `Version.props` `ANcpLuaFprogAnalyzersVersion`         | Union rules, functional core    |
 
 ## Union rules and the functional core

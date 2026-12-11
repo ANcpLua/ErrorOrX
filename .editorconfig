@@ -12,9 +12,10 @@ insert_final_newline = true
 # What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set
 # of ANcpLua.NET.Sdk (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk). This file holds what
 # differs from the set, each key with its reason above it, and the rules of the analyzer packages
-# that Directory.Build.targets adds, which the set leaves to this repository.
+# that Directory.Build.targets adds (ANcpLua.Analyzers among them), which the set leaves to this repository.
 [*.cs]
-# A lambda that captures nothing is marked static in this repository; the SDK lists AL1700 as a suggestion.
+# A lambda that captures nothing is marked static in this repository. ANcpLua.Analyzers 3.2.0 reports AL1700 as a
+# warning by default; the key keeps it one should a later version lower it.
 dotnet_diagnostic.AL1700.severity = warning
 
 # Meziantou — suppress opinionated style rules

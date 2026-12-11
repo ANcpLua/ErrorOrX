@@ -51,10 +51,21 @@
         <MicrosoftCodeAnalysisTestingVersion>1.1.4</MicrosoftCodeAnalysisTestingVersion>
         <!-- renovate: datasource=nuget depName=xunit.v3.mtp-v2 -->
         <XunitV3MtpV2Version>4.0.0</XunitV3MtpV2Version>
-        <!-- ASP.NET Core packages follow the SDK's runtime servicing line (DotNetRuntimeVersion from ANcpLua.NET.Sdk). -->
-        <MicrosoftAspNetCoreOpenApiVersion>$(DotNetRuntimeVersion)</MicrosoftAspNetCoreOpenApiVersion>
-        <MicrosoftAspNetCoreMvcTestingVersion>$(DotNetRuntimeVersion)</MicrosoftAspNetCoreMvcTestingVersion>
-        <MicrosoftAspNetCoreTestHostVersion>$(DotNetRuntimeVersion)</MicrosoftAspNetCoreTestHostVersion>
+        <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
+        <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
+        <!-- renovate: datasource=nuget depName=ANcpLua.Analyzers -->
+        <ANcpLuaAnalyzersVersion>3.2.0</ANcpLuaAnalyzersVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.BannedApiAnalyzers -->
+        <BannedApiAnalyzersVersion>5.6.0</BannedApiAnalyzersVersion>
+        <!-- The ASP.NET Core packages follow the .NET runtime's servicing line, one version for the three. Until
+             ANcpLua.NET.Sdk 6.0 they read it from the SDK's DotNetRuntimeVersion (11.0.1 in 5.1.21);
+             aot-publish.yml reads MicrosoftAspNetCoreOpenApiVersion for the package-based AOT sample. -->
+        <!-- renovate: datasource=nuget depName=Microsoft.AspNetCore.OpenApi -->
+        <MicrosoftAspNetCoreOpenApiVersion>11.0.1</MicrosoftAspNetCoreOpenApiVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.AspNetCore.Mvc.Testing -->
+        <MicrosoftAspNetCoreMvcTestingVersion>11.0.1</MicrosoftAspNetCoreMvcTestingVersion>
+        <!-- renovate: datasource=nuget depName=Microsoft.AspNetCore.TestHost -->
+        <MicrosoftAspNetCoreTestHostVersion>11.0.1</MicrosoftAspNetCoreTestHostVersion>
         <!-- renovate: datasource=nuget depName=Asp.Versioning.Http -->
         <AspVersioningHttpVersion>10.0.0</AspVersioningHttpVersion>
     </PropertyGroup>

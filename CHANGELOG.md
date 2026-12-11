@@ -10,6 +10,14 @@ All notable changes to this project are documented in this file.
   decision per rule for the compiler, the .NET analyzers and Rider's inspections. The gate runs
   `ref warnings --gate` on it, locally and in the new `warnings.yml`, which `nuget-publish.yml` calls before it
   publishes. `ref` (RefTrace 0.17.1) and `jb` (2026.3.1) are pinned in `dotnet-tools.json`.
+- Move to `ANcpLua.NET.Sdk` `6.0.0`, an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
+  `Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `ANcpLua.NET.Sdk` once, and `global.json` pins it alone
+  (the `ANcpLua.NET.Sdk.Web` pin is gone). What 5.x added and this repository uses is declared here now:
+  ANcpLua.Analyzers `3.2.0` and Microsoft.CodeAnalysis.BannedApiAnalyzers `5.6.0` with the SDK's banned-API list
+  (`BannedSymbols.txt`) in `Directory.Build.targets`, AwesomeAssertions `9.6.0` and the ASP.NET Core packages at
+  `11.0.1` in `Version.props`, and the global usings `System.Text`, `System.Globalization` and
+  `System.Diagnostics.CodeAnalysis` in `Directory.Build.props`. `sdk-hardening.yml` checks that the SDK reaches every
+  project instead of flagging projects on `Microsoft.NET.Sdk`.
 - `samples/ErrorOrX.Samples.Diagnostics`, which fails to build on purpose, has a solution of its own
   (`samples/ErrorOrX.Samples.Diagnostics.slnx`) and is no longer listed in `ErrorOrX.slnx`.
 - `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
