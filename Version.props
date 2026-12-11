@@ -50,7 +50,7 @@
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp.Analyzer.Testing -->
         <MicrosoftCodeAnalysisTestingVersion>1.1.4</MicrosoftCodeAnalysisTestingVersion>
         <!-- renovate: datasource=nuget depName=xunit.v3.mtp-v2 -->
-        <XunitV3MtpV2Version>4.0.0</XunitV3MtpV2Version>
+        <XunitV3MtpV2Version>4.0.4</XunitV3MtpV2Version>
         <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
         <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Analyzers -->
