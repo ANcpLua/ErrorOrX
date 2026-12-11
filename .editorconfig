@@ -40,14 +40,6 @@ dotnet_diagnostic.MA0028.severity = none # Optimize StringBuilder — interpolat
 dotnet_diagnostic.RCS1084.severity = none
 
 # ============================================================================
-# Tests
-# ============================================================================
-
-[tests/**/*.cs]
-# The records in the tests are payloads: record equality and AwesomeAssertions' BeEquivalentTo read their properties, which Rider does not count.
-resharper_not_accessed_positional_property_local_highlighting = none
-
-# ============================================================================
 # Single files
 # ============================================================================
 

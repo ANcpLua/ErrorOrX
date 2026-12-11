@@ -1,7 +1,3 @@
-// Test fixture for snapshot-content integrity. Legitimately needs Directory/File access to
-// scan Snapshots/ — RS1035's "no IO in analyzers" rule doesn't apply to xunit test fixtures.
-#pragma warning disable RS1035
-
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ANcpLua.Roslyn.Utilities;
