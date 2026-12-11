@@ -159,7 +159,7 @@ public class ErrorOrInstantiationTests
     public void ImplicitCastResult_WhenAccessingResult_ShouldReturnValue()
     {
         // Arrange
-        var result = new Person("Amici");
+        var result = new Person();
 
         // Act
         ErrorOr<Person> errorOr = result;
@@ -172,7 +172,7 @@ public class ErrorOrInstantiationTests
     [Fact]
     public void ImplicitCastResult_WhenAccessingErrors_ShouldThrow()
     {
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.Errors;
@@ -184,7 +184,7 @@ public class ErrorOrInstantiationTests
     [Fact]
     public void ImplicitCastResult_WhenAccessingFirstError_ShouldThrow()
     {
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.FirstError;
@@ -401,5 +401,5 @@ public class ErrorOrInstantiationTests
             .And.ParamName.Should().Be("value");
     }
 
-    private sealed record Person(string Name);
+    private sealed record Person;
 }

@@ -60,3 +60,9 @@ dotnet_diagnostic.RCS1263.severity = none
 # elsewhere in the repository.
 [tests/ErrorOrX.Tests/ErrorOr/ErrorOr.DefaultTests.cs]
 dotnet_diagnostic.FP0404.severity = none
+
+# ErrorOr.EqualityTests.cs tells two Person records apart by their Name: the tests compare ErrorOr<Person> values
+# through the record's Equals and GetHashCode, which read Name, and Rider does not count that as a read (measured
+# 2026-12-11, the SDK's rule set carries this file as its one known wrong finding for the rule).
+[tests/ErrorOrX.Tests/ErrorOr/ErrorOr.EqualityTests.cs]
+resharper_not_accessed_positional_property_local_highlighting = none

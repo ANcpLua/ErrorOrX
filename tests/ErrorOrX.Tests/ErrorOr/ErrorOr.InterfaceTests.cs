@@ -10,7 +10,7 @@ namespace ErrorOrX.Tests.ErrorOr;
 /// </summary>
 public class ErrorOrInterfaceTests
 {
-    private sealed record TestPerson(string Name, int Age);
+    private sealed record TestPerson;
 
     private static IReadOnlyList<Error>? ErrorsOf(IUnion union)
     {
@@ -165,7 +165,7 @@ public class ErrorOrInterfaceTests
     public void SuccessValue_WhenValueIsARecord_ShouldPreserveValue()
     {
         // Arrange
-        var expectedPerson = new TestPerson("John", 30);
+        var expectedPerson = new TestPerson();
         ErrorOr<TestPerson> errorOr = expectedPerson;
 
         // Act

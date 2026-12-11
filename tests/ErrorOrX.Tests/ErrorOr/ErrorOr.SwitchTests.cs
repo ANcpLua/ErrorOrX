@@ -6,7 +6,7 @@ public class SwitchTests
     public void CallingSwitch_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.Switch(
@@ -58,7 +58,7 @@ public class SwitchTests
     public void CallingSwitchFirst_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.SwitchFirst(
@@ -111,7 +111,7 @@ public class SwitchTests
     public async Task CallingSwitchFirstAfterThenAsync_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson
@@ -137,7 +137,7 @@ public class SwitchTests
     public async Task CallingSwitchAfterThenAsync_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson
@@ -159,5 +159,5 @@ public class SwitchTests
         }
     }
 
-    private sealed record Person(string Name);
+    private sealed record Person;
 }

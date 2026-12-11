@@ -6,7 +6,7 @@ public class MatchTests
     public void CallingMatch_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.Match(
@@ -60,7 +60,7 @@ public class MatchTests
     public void CallingMatchFirst_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson.MatchFirst(
@@ -116,7 +116,7 @@ public class MatchTests
     public async Task CallingMatchFirstAfterThenAsync_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson
@@ -143,7 +143,7 @@ public class MatchTests
     public async Task CallingMatchAfterThenAsync_WhenIsSuccess_ShouldExecuteThenAction()
     {
         // Arrange
-        ErrorOr<Person> errorOrPerson = new Person("Amichai");
+        ErrorOr<Person> errorOrPerson = new Person();
 
         // Act
         var action = () => errorOrPerson
@@ -166,5 +166,5 @@ public class MatchTests
         }
     }
 
-    private sealed record Person(string Name);
+    private sealed record Person;
 }

@@ -23,7 +23,7 @@ The first three commands are the gate before a push. The third is described unde
 ## Warnings
 
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set that
-ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.19 since 2026-12-11; the set's spec is
+ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.21 since 2026-12-11; the set's spec is
 `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`). The analyzer packages that
 `Directory.Build.targets` adds keep their own defaults: the set leaves their rules to this repository.
 `Directory.Build.props` treats warnings as errors in every configuration.
@@ -37,12 +37,16 @@ ANcpLua.NET.Sdk brings since 4.2.1 (`global.json` pins 5.1.19 since 2026-12-11; 
 - Fix a finding by a text edit where it is reported, then run again: the set holds rules whose fix is such an
   edit, and the second run shows whether the fix brought a new finding.
 - A rule that is wrong for this repository is switched in `.editorconfig`, with the reason in a comment above the
-  key, so the decision stands in one place. On 2026-12-11 two keys differ from what the SDK ships: AL1700 (a
-  lambda that captures nothing is `static`) is a warning here, and AL1201 is off for
-  `ErrorOrEndpointGenerator.Extractor.cs`. SDK 5.1.19 turned Rider's `NotAccessedPositionalProperty.Local` off
-  itself, so the `tests/` key this repository kept for it is gone, and so is the `#pragma warning disable RS1035` in
-  `SnapshotIntegrityTests.cs` (5.1.19 leaves test projects out of the analyzer rules): `ref warnings --gate`
-  passed without both on 2026-12-11.
+  key, so the decision stands in one place. On 2026-12-11 three keys differ from what the SDK ships: AL1700 (a
+  lambda that captures nothing is `static`) is a warning here, AL1201 is off for
+  `ErrorOrEndpointGenerator.Extractor.cs`, and Rider's `NotAccessedPositionalProperty.Local` is off for
+  `ErrorOr.EqualityTests.cs`, whose tests tell two `Person` records apart by `Name` through the record's `Equals`,
+  which Rider does not count as a read (without the key the gate reported that one line on 2026-12-11). A Rider key
+  goes in `.editorconfig`: a higher-level `.globalconfig` does not override it for `jb` (the set's spec). SDK 5.1.21
+  turned `NotAccessedPositionalProperty.Local` on again; the six other findings in the tests were fixed by deleting
+  the property nothing reads, as `SwitchAsyncTests.cs` already does with `record Person;`. SDK 5.1.19 dropped the
+  `#pragma warning disable RS1035` in `SnapshotIntegrityTests.cs` (it leaves test projects out of the analyzer
+  rules).
 - No project file has a `NoWarn` (2026-12-10). A `NoWarn` hides a line from the build and from `ref warnings`
   alike, so a new one takes a finding out of the gate without a trace. The entries the project files had until
   then named rules the set turns off, rules that reported nothing, and three lines that were fixed at their
