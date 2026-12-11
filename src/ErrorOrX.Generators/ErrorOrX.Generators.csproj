@@ -32,16 +32,23 @@
         and the file's catch-all in DbValue.ToString() is the one place ErrorProne.NET
         reports ERP022 for (ANcpLua.Roslyn.Utilities.Sources 5.1.0, measured 2026-12-10).
         Without the file ERP022 stays on for the generator's own code.
+
+        The paths start from _RoslynUtilitiesSourcesRoot: with NUGET_PACKAGES set without a
+        trailing slash, $(NuGetPackageRoot) has none either, a bare concatenation matched no
+        file and the build failed with 12 RS0030 errors (measured 2026-12-11).
     -->
+    <PropertyGroup>
+        <_RoslynUtilitiesSourcesRoot>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))ancplua.roslyn.utilities.sources/</_RoslynUtilitiesSourcesRoot>
+    </PropertyGroup>
     <ItemGroup>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Async/AsyncSequenceExtensions.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Async/ParallelAsyncExtensions.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/DelegateDisposable.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Enumerator.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Polyfills/TimeProvider/TimeProvider.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Caching/ExpiringCache.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Text/ByteSize.cs"/>
-        <Compile Remove="$(NuGetPackageRoot)ancplua.roslyn.utilities.sources/**/Data/DataReaderExtensions.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Async/AsyncSequenceExtensions.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Async/ParallelAsyncExtensions.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/DelegateDisposable.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Enumerator.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Polyfills/TimeProvider/TimeProvider.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Caching/ExpiringCache.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Text/ByteSize.cs"/>
+        <Compile Remove="$(_RoslynUtilitiesSourcesRoot)**/Data/DataReaderExtensions.cs"/>
     </ItemGroup>
 
     <ItemGroup>
