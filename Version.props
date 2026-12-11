@@ -38,7 +38,7 @@
         <!-- renovate: datasource=nuget depName=Roslynator.Analyzers -->
         <RoslynatorAnalyzersVersion>5.0.1</RoslynatorAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Fprog.Analyzers -->
-        <ANcpLuaFprogAnalyzersVersion>0.16.0</ANcpLuaFprogAnalyzersVersion>
+        <ANcpLuaFprogAnalyzersVersion>0.17.0</ANcpLuaFprogAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=JonSkeet.RoslynAnalyzers -->
         <JonSkeetRoslynAnalyzersVersion>1.0.0-beta.7</JonSkeetRoslynAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.SourceLink.GitHub -->
