@@ -12,7 +12,12 @@ updates:
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
+    # Dependabot holds each version 3 days, also unconfigured (GitHub's options reference, 2026-12-13);
+    # first-party packages are exempt, so a Ward or ANcpLua.NET.Sdk release arrives the same day.
+    cooldown:
+      default-days: 3
+      exclude: ["ANcpLua.*", "RefTrace"]
     groups:
       ancplua-sdk:
         patterns: ["ANcpLua.NET.Sdk*", "ANcpSdk.*"]
