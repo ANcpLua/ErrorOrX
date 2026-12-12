@@ -27,7 +27,7 @@ ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-se
 Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
 `Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, and `global.json` pins
 the version under `msbuild-sdks`, where Dependabot's `ancplua-sdk` group bumps it. The SDK sets defaults and adds no
-package: `Directory.Build.targets` adds every analyzer package, ANcpLua.Ward and the banned-API analyzer with
+package except ANcpLua.Ward (since 6.1): `Directory.Build.targets` adds every other analyzer package, the banned-API analyzer with
 `BannedSymbols.txt` among them, and they keep their own defaults: the set leaves their rules to this repository.
 `Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
 `System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
@@ -291,7 +291,7 @@ tests/
 |----------------------------------|--------------------------------------------------------|---------------------------------|
 | ANcpLua.Roslyn.Utilities.Sources | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Incremental generator utilities |
 | ANcpLua.Roslyn.Utilities.Testing | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Generator testing framework     |
-| ANcpLua.Ward                     | `Version.props` `ANcpLuaWardVersion`                   | Rules for mistakes agents make  |
+| ANcpLua.Ward                     | ANcpLua.NET.Sdk 6.1+ (`global.json`)                   | Rules for mistakes agents make  |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | `Version.props` `BannedApiAnalyzersVersion`   | RS0030 on `BannedSymbols.txt`   |
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
 | xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |

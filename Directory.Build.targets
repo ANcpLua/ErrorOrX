@@ -1,9 +1,8 @@
 <Project>
-    <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk 6 adds no package,
-         so the banned-API analyzer, which 5.x added, is listed here with the others. ANcpLua.Ward (WD rules, the
-         rules for mistakes coding agents make) replaced ANcpLua.Analyzers, which was archived on 2026-12-12. -->
+    <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk installs ANcpLua.Ward
+         (WD rules for mistakes coding agents make) since 6.1; the banned-API analyzer, which 5.x added, is listed
+         here with the others. -->
     <ItemGroup>
-        <PackageReference Include="ANcpLua.Ward" PrivateAssets="all"/>
         <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.CoreAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.Structs" PrivateAssets="all"/>
