@@ -53,8 +53,8 @@
         <XunitV3MtpV2Version>4.0.4</XunitV3MtpV2Version>
         <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
         <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
-        <!-- renovate: datasource=nuget depName=ANcpLua.Analyzers -->
-        <ANcpLuaAnalyzersVersion>3.2.0</ANcpLuaAnalyzersVersion>
+        <!-- renovate: datasource=nuget depName=ANcpLua.Ward -->
+        <ANcpLuaWardVersion>0.1.0</ANcpLuaWardVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.BannedApiAnalyzers -->
         <BannedApiAnalyzersVersion>5.6.0</BannedApiAnalyzersVersion>
         <!-- The ASP.NET Core packages follow the .NET runtime's servicing line, one version for the three. Until

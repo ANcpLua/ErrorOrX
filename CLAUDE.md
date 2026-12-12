@@ -27,7 +27,7 @@ ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-se
 Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
 `Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, and `global.json` pins
 the version under `msbuild-sdks`, where Dependabot's `ancplua-sdk` group bumps it. The SDK sets defaults and adds no
-package: `Directory.Build.targets` adds every analyzer package, ANcpLua.Analyzers and the banned-API analyzer with
+package: `Directory.Build.targets` adds every analyzer package, ANcpLua.Ward and the banned-API analyzer with
 `BannedSymbols.txt` among them, and they keep their own defaults: the set leaves their rules to this repository.
 `Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
 `System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
@@ -41,9 +41,9 @@ package: `Directory.Build.targets` adds every analyzer package, ANcpLua.Analyzer
 - Fix a finding by a text edit where it is reported, then run again: the set holds rules whose fix is such an
   edit, and the second run shows whether the fix brought a new finding.
 - A rule that is wrong for this repository is switched in `.editorconfig`, with the reason in a comment above the
-  key, so the decision stands in one place. On 2026-12-11 three keys hold this repository's decision against what
-  the SDK or an analyzer package may ship: AL1700 (a lambda that captures nothing is `static`) is a warning here,
-  AL1201 is off for `ErrorOrEndpointGenerator.Extractor.cs`, and Rider's `NotAccessedPositionalProperty.Local` is off for
+  key, so the decision stands in one place. On 2026-12-12 two keys hold this repository's decision against what
+  the SDK or an analyzer package may ship: IDE0320 (a lambda that captures nothing is `static`) is a warning here,
+  and Rider's `NotAccessedPositionalProperty.Local` is off for
   `ErrorOr.EqualityTests.cs`, whose tests tell two `Person` records apart by `Name` through the record's `Equals`,
   which Rider does not count as a read (without the key the gate reported that one line on 2026-12-11). A Rider key
   goes in `.editorconfig`: a higher-level `.globalconfig` does not override it for `jb` (the set's spec). SDK 5.1.21
@@ -291,7 +291,7 @@ tests/
 |----------------------------------|--------------------------------------------------------|---------------------------------|
 | ANcpLua.Roslyn.Utilities.Sources | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Incremental generator utilities |
 | ANcpLua.Roslyn.Utilities.Testing | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Generator testing framework     |
-| ANcpLua.Analyzers                | `Version.props` `ANcpLuaAnalyzersVersion`              | Code quality analyzers          |
+| ANcpLua.Ward                     | `Version.props` `ANcpLuaWardVersion`                   | Rules for mistakes agents make  |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | `Version.props` `BannedApiAnalyzersVersion`   | RS0030 on `BannedSymbols.txt`   |
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
 | xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |

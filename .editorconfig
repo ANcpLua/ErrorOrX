@@ -12,11 +12,12 @@ insert_final_newline = true
 # What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set
 # of ANcpLua.NET.Sdk (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk). This file holds what
 # differs from the set, each key with its reason above it, and the rules of the analyzer packages
-# that Directory.Build.targets adds (ANcpLua.Analyzers among them), which the set leaves to this repository.
+# that Directory.Build.targets adds (ANcpLua.Ward among them), which the set leaves to this repository.
 [*.cs]
-# A lambda that captures nothing is marked static in this repository. ANcpLua.Analyzers 3.2.0 reports AL1700 as a
-# warning by default; the key keeps it one should a later version lower it.
-dotnet_diagnostic.AL1700.severity = warning
+# A lambda that captures nothing is marked static in this repository. The set turns IDE0320 (make anonymous
+# function static) off; ANcpLua.Analyzers reported the same as AL1700 until Ward replaced it on 2026-12-12.
+dotnet_diagnostic.IDE0320.severity = warning
+csharp_prefer_static_anonymous_function = true
 
 # Meziantou — suppress opinionated style rules
 dotnet_diagnostic.MA0002.severity = none # StringBuilder — generator code uses IndentedTextWriter
@@ -44,11 +45,6 @@ dotnet_diagnostic.RCS1084.severity = none
 # Single files
 # ============================================================================
 
-# Extractor.cs: AL1201 flags foreach-over-GetAttributes() loops, suggesting
-# HasAttribute() instead. These loops legitimately need to extract constructor
-# arguments and named arguments from AttributeData, not just check existence.
-[**/ErrorOrX.Generators/Core/ErrorOrEndpointGenerator.Extractor.cs]
-dotnet_diagnostic.AL1201.severity = none
 # ErrorOr.cs declares `union ErrorOr<TValue>(...)`. Roslynator 5.0.1 (the newest on nuget.org,
 # checked 2026-12-07) does not read the type parameters of a C# 15 union declaration, so RCS1263
 # reports the union's own <typeparam name="TValue"> as unknown. Drop this section once a
