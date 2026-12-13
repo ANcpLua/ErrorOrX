@@ -26,9 +26,11 @@ What the compiler, the .NET analyzers and Rider report as a warning comes from t
 ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`).
 Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
 `Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, and `global.json` pins
-the version under `msbuild-sdks`, where Renovate (`renovate.json`, rules from `ANcpLua/renovate-config`) bumps it. The SDK sets defaults and adds no
-package except ANcpLua.Ward (since 6.1): `Directory.Build.targets` adds every other analyzer package, the banned-API analyzer with
-`BannedSymbols.txt` among them, and they keep their own defaults: the set leaves their rules to this repository.
+the version under `msbuild-sdks`, where Renovate (`renovate.json`, rules from `ANcpLua/renovate-config`) bumps it. The SDK sets defaults and adds two
+analyzers: ANcpLua.Ward (since 6.1) and, since 6.2 (2026-12-13), Microsoft.CodeAnalysis.BannedApiAnalyzers, which it ships, with
+its banned-API list (RS0030). The repository's own `BannedSymbols.txt` repeated 38 of its entries (RS0031) and was deleted
+then. `Directory.Build.targets` adds every other analyzer package, and they keep their own defaults: the set leaves their
+rules to this repository.
 `Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
 `System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
 
@@ -292,7 +294,7 @@ tests/
 | ANcpLua.Roslyn.Utilities.Sources | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Incremental generator utilities |
 | ANcpLua.Roslyn.Utilities.Testing | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Generator testing framework     |
 | ANcpLua.Ward                     | ANcpLua.NET.Sdk 6.1+ (`global.json`)                   | Rules for mistakes agents make  |
-| Microsoft.CodeAnalysis.BannedApiAnalyzers | `Version.props` `BannedApiAnalyzersVersion`   | RS0030 on `BannedSymbols.txt`   |
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | ANcpLua.NET.Sdk 6.2+ (`global.json`)          | RS0030 on the SDK's banned list |
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
 | xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |
 | AwesomeAssertions                | `Version.props` `AwesomeAssertionsVersion`             | Fluent assertions               |

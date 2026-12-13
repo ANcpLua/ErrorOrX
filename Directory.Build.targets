@@ -1,9 +1,8 @@
 <Project>
     <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk installs ANcpLua.Ward
-         (WD rules for mistakes coding agents make) since 6.1; the banned-API analyzer, which 5.x added, is listed
-         here with the others. -->
+         (WD rules for mistakes coding agents make) since 6.1, and since 6.2 the banned-API analyzer it ships with its
+         list (RS0030). -->
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.CoreAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.Structs" PrivateAssets="all"/>
         <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all"/>
@@ -14,10 +13,5 @@
         <!-- Union rules (FP0404, FP0501-FP0503) on every match over ErrorOr<T> and the functional-core
              rules on types marked [Fprog.FunctionalCore]. -->
         <PackageReference Include="ANcpLua.Fprog.Analyzers" PrivateAssets="all" GeneratePathProperty="true"/>
-    </ItemGroup>
-
-    <ItemGroup>
-        <!-- RS0030 reports a call to an API the list bans. -->
-        <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false"/>
     </ItemGroup>
 </Project>

@@ -18,6 +18,9 @@ All notable changes to this project are documented in this file.
   `11.0.1` in `Version.props`, and the global usings `System.Text`, `System.Globalization` and
   `System.Diagnostics.CodeAnalysis` in `Directory.Build.props`. `sdk-hardening.yml` checks that the SDK reaches every
   project instead of flagging projects on `Microsoft.NET.Sdk`.
+- Move to `ANcpLua.NET.Sdk` `6.2.1`, which ships Microsoft.CodeAnalysis.BannedApiAnalyzers with its banned-API list
+  again: the repository's own `BannedSymbols.txt` and package reference are gone (the list repeated 38 entries,
+  RS0031).
 - `samples/ErrorOrX.Samples.Diagnostics`, which fails to build on purpose, has a solution of its own
   (`samples/ErrorOrX.Samples.Diagnostics.slnx`) and is no longer listed in `ErrorOrX.slnx`.
 - `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
