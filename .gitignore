@@ -5,6 +5,9 @@ artifacts/
 nupkgs/
 TestResults/
 
+# Snapshot output that differs from the approved file (tests/ErrorOrX.Generators.Tests/Snapshot.cs)
+*.received.txt
+
 # IDE
 .vs/
 .idea/

@@ -23,7 +23,7 @@ public class GeneratorCachingTests : GeneratorTestBase
         using var result = await RunAsync(Source);
 
         var attributes = result.Files.First(static f => f.HintName == "ErrorOrEndpointAttributes.Mappings.g.cs");
-        await Verify(new { attributes.HintName, Source = attributes.Content }).UseDirectory("Snapshots");
+        await Snapshot.MatchAsync($"--- {attributes.HintName}\n{attributes.Content.TrimEnd()}\n");
     }
 
     [Fact]

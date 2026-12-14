@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE013,
-      Severity: Error,
-      Message: Type 'DiagnosticTest.SearchParams' used with [AsParameters] must have an accessible constructor
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE013, Severity: Error, Message: Type 'DiagnosticTest.SearchParams' used with [AsParameters] must have an accessible constructor

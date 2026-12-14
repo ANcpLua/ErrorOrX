@@ -26,6 +26,13 @@ All notable changes to this project are documented in this file.
 - `ErrorOrX.Generators` package: an empty `lib/net11.0/_._` stands beside the `net11.0` dependency group, as NuGet
   asks for a package without assemblies (NU5128), and the generator assembly no longer contains the unused
   `DataReaderExtensions` helpers of ANcpLua.Roslyn.Utilities.Sources.
+- The generator tests no longer use Verify.XunitV3. From v33 (2026-12) Verify fails every build that does not
+  declare a sponsorship, an exemption that lapses after at most 12 months, or an opt-out, and the tests only
+  compared generator output with approved text files. `tests/ErrorOrX.Generators.Tests/Snapshot.cs` does that now;
+  the 75 snapshots were rewritten in its plain format from the output that matched the approved Verify files,
+  with the same 210 generated sources and 54 diagnostics.
+- `dotnet-stryker` is gone from `dotnet-tools.json`: the mutation test project and its `stryker-config.json` were
+  removed on 2026-01-25 and nothing ran the tool since.
 
 ### Fixed
 

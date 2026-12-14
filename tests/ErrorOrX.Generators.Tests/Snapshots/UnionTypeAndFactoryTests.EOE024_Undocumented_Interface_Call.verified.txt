@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE024,
-      Severity: Error,
-      Message: Endpoint 'GetById' calls 'ITodoService.GetById' which returns ErrorOr<T> but has no error documentation. Add [ProducesError(...)] to the endpoint or [ReturnsError(...)] to the interface method. OpenAPI cannot infer errors through interfaces.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE024, Severity: Error, Message: Endpoint 'GetById' calls 'ITodoService.GetById' which returns ErrorOr<T> but has no error documentation. Add [ProducesError(...)] to the endpoint or [ReturnsError(...)] to the interface method. OpenAPI cannot infer errors through interfaces.

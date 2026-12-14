@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE005,
-      Severity: Error,
-      Message: Route pattern '/todos/id}' is invalid: Route has mismatched braces: 0 '{' and 1 '}'
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE005, Severity: Error, Message: Route pattern '/todos/id}' is invalid: Route has mismatched braces: 0 '{' and 1 '}'

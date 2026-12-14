@@ -8,7 +8,6 @@
     <ItemGroup>
         <PackageReference Include="xunit.v3.mtp-v2"/>
         <PackageReference Include="AwesomeAssertions"/>
-        <PackageReference Include="Verify.XunitV3"/>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
         <PackageReference Include="ANcpLua.Roslyn.Utilities.Testing"/>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi"/>
@@ -27,6 +26,8 @@
 
     <ItemGroup>
         <!-- FprogUnionRulesTests loads the analyzer DLL the build itself runs (Directory.Build.targets). -->
+        <!-- Snapshot.cs reads and writes the approved files here. -->
+        <AssemblyMetadata Include="SnapshotDirectory" Value="$(MSBuildProjectDirectory)/Snapshots"/>
         <AssemblyMetadata Include="FprogAnalyzersPath"
                           Value="$(PkgANcpLua_Fprog_Analyzers)/analyzers/dotnet/cs/ANcpLua.Fprog.Analyzers.dll"/>
     </ItemGroup>

@@ -93,7 +93,7 @@ public abstract class GeneratorTestBase
     }
 
     /// <summary>
-    ///     Runs the generator and verifies output using Verify snapshots.
+    ///     Runs the generator and compares its output with the test's snapshot (<see cref="Snapshot" />).
     ///     Excludes the shared attributes file (tested once in GeneratorCachingTests).
     ///     Also asserts the generated code COMPILES when the generator didn't report any error-severity
     ///     diagnostics — catches "snapshot matches but emit is syntactically invalid" bugs that would
@@ -106,48 +106,43 @@ public abstract class GeneratorTestBase
     {
         using var result = await RunAsync(source);
 
-        await Verify(new
-        {
-            GeneratedSources = result.Files
-                .Where(static f => f.HintName != AttributesHintName)
-                .Select(static f => new { f.HintName, Source = f.Content })
-                .OrderBy(static s => s.HintName, StringComparer.Ordinal),
-            Diagnostics = result.Diagnostics
-                .Select(static d => new
-                {
-                    d.Id,
-                    Severity = d.Severity.ToString(),
-                    Message = d.GetMessage(CultureInfo.InvariantCulture)
-                })
-                .OrderBy(static d => d.Id, StringComparer.Ordinal)
-        }).UseDirectory("Snapshots");
+        await Snapshot.MatchAsync(Describe(result));
 
         if (!result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error))
             result.Compiles();
     }
 
     /// <summary>
-    ///     Runs the generator without API versioning references and verifies output.
+    ///     Runs the generator without API versioning references and compares its output with the test's snapshot.
     ///     Used to test EOE029 (versioning package not referenced).
     /// </summary>
     protected static async Task VerifyWithoutVersioningAsync(string source)
     {
         using var result = await RunWithoutVersioningAsync(source);
 
-        await Verify(new
-        {
-            GeneratedSources = result.Files
-                .Where(static f => f.HintName != AttributesHintName)
-                .Select(static f => new { f.HintName, Source = f.Content })
-                .OrderBy(static s => s.HintName, StringComparer.Ordinal),
-            Diagnostics = result.Diagnostics
-                .Select(static d => new
-                {
-                    d.Id,
-                    Severity = d.Severity.ToString(),
-                    Message = d.GetMessage(CultureInfo.InvariantCulture)
-                })
-                .OrderBy(static d => d.Id, StringComparer.Ordinal)
-        }).UseDirectory("Snapshots");
+        await Snapshot.MatchAsync(Describe(result));
+    }
+
+    /// <summary>
+    ///     The snapshot text: each generated source but the shared attributes file under a <c>--- HintName</c> line,
+    ///     ordered by hint name, then a <c>--- Diagnostics</c> line with one <c>Id: …, Severity: …, Message: …</c> line
+    ///     per diagnostic, ordered by id.
+    /// </summary>
+    private static string Describe(GeneratorResult result)
+    {
+        var text = new StringBuilder();
+
+        foreach (var file in result.Files
+                     .Where(static f => f.HintName != AttributesHintName)
+                     .OrderBy(static f => f.HintName, StringComparer.Ordinal))
+            text.Append("--- ").Append(file.HintName).Append('\n').Append(file.Content.TrimEnd()).Append('\n');
+
+        text.Append("--- Diagnostics\n");
+        foreach (var diagnostic in result.Diagnostics.OrderBy(static d => d.Id, StringComparer.Ordinal))
+            text.Append("Id: ").Append(diagnostic.Id)
+                .Append(", Severity: ").Append(diagnostic.Severity.ToString())
+                .Append(", Message: ").Append(diagnostic.GetMessage(CultureInfo.InvariantCulture)).Append('\n');
+
+        return text.ToString();
     }
 }

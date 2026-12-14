@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE017,
-      Severity: Error,
-      Message: Parameter 'search' with [AsParameters] cannot be nullable. Remove the '?' or use a non-nullable type.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE017, Severity: Error, Message: Parameter 'search' with [AsParameters] cannot be nullable. Remove the '?' or use a non-nullable type.

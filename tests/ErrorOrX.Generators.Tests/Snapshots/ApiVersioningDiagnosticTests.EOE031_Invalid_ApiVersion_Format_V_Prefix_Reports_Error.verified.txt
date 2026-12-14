@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE031,
-      Severity: Error,
-      Message: [ApiVersion("v1")] has invalid format. Use "major.minor" (e.g., "1.0") or "major" (e.g., "2").
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE031, Severity: Error, Message: [ApiVersion("v1")] has invalid format. Use "major.minor" (e.g., "1.0") or "major" (e.g., "2").

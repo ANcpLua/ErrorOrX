@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE006,
-      Severity: Error,
-      Message: Endpoint 'Upload' has multiple body sources. Use only one of: [FromBody], [FromForm], Stream, or PipeReader.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE006, Severity: Error, Message: Endpoint 'Upload' has multiple body sources. Use only one of: [FromBody], [FromForm], Stream, or PipeReader.

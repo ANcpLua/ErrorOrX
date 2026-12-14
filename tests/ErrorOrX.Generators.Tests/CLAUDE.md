@@ -42,32 +42,36 @@ Verify diagnostics are emitted correctly:
 
 ## Snapshot Testing
 
-Uses `ANcpLua.Roslyn.Utilities.Testing` for generator snapshot verification:
+Generator output tests call `VerifyAsync(source)` or `VerifyWithoutVersioningAsync(source)` from `GeneratorTestBase`:
 
 ```csharp
 [Fact]
 public async Task Endpoint_With_Body_Generates_AcceptsMetadata()
 {
-    var source = """
+    const string Source = """
         [Post("/todos")]
         public static ErrorOr<Todo> Create(CreateTodoRequest req) => ...
         """;
 
-    var result = await GeneratorTestHelper.RunGenerator(source);
-
-    await Verify(result);
+    await VerifyAsync(Source);
 }
 ```
 
-Snapshots stored in `Snapshots/` directory.
+`Snapshot.MatchAsync` compares the text with `Snapshots/{TestClass}.{TestMethod}.verified.txt`: a `--- HintName`
+line before each generated source (the shared attributes file is left out), then `--- Diagnostics` with one
+`Id: …, Severity: …, Message: …` line per diagnostic. A missing or different file fails the test and writes
+`.received.txt` beside it (git ignores it); review it and move it over the `.verified.txt` to approve.
+`SnapshotIntegrityTests` checks that a snapshot named for an `EOE<NNN>` diagnostic contains `Id: EOE<NNN>`.
+Verify.XunitV3 did this until 2026-12-14 (`CHANGELOG.md`, Unreleased).
 
 ## Test Infrastructure
 
-| File                       | Purpose                             |
-|----------------------------|-------------------------------------|
-| `GeneratorTestHelper.cs`   | Creates compilation, runs generator |
-| `TestCompilationHelper.cs` | Reference assembly setup            |
-| `SnapshotSettings.cs`      | Verify configuration                |
+| File                        | Purpose                                                                   |
+|-----------------------------|---------------------------------------------------------------------------|
+| `GeneratorTestBase.cs`      | Runs the generator with the reference set, snapshot text, compile check   |
+| `AnalyzerTestBase.cs`       | Runs the analyzers                                                        |
+| `Snapshot.cs`               | Approved-file comparison; the folder comes from the `SnapshotDirectory` assembly metadata in the project file |
+| `SnapshotIntegrityTests.cs` | Snapshot names against their diagnostics                                  |
 
 ## Dependencies
 
@@ -76,4 +80,3 @@ Snapshots stored in `Snapshots/` directory.
 | ANcpLua.Roslyn.Utilities.Testing | Generator test framework |
 | xunit.v3.mtp-v2                  | xUnit v3 with MTP        |
 | AwesomeAssertions                | Fluent assertions        |
-| Verify.XunitV3                   | Snapshot testing         |

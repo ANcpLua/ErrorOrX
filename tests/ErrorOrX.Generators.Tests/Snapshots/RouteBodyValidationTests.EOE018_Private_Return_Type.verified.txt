@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE018,
-      Severity: Error,
-      Message: Type 'DiagnosticTest.TodoApi.SecretData' used by endpoint 'GetSecret' is private and cannot be accessed by generated code. Make it internal or public.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE018, Severity: Error, Message: Type 'DiagnosticTest.TodoApi.SecretData' used by endpoint 'GetSecret' is private and cannot be accessed by generated code. Make it internal or public.

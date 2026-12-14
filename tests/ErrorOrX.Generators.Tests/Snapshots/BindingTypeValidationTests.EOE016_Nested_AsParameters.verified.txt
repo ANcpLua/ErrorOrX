@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE016,
-      Severity: Error,
-      Message: Type 'DiagnosticTest.OuterParams' used with [AsParameters] has property 'Inner' also marked [AsParameters]. Nested parameter expansion is not supported.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE016, Severity: Error, Message: Type 'DiagnosticTest.OuterParams' used with [AsParameters] has property 'Inner' also marked [AsParameters]. Nested parameter expansion is not supported.

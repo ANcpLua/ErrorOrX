@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE019,
-      Severity: Error,
-      Message: Method 'GetItem' uses type parameter 'T' in return type. Generic type parameters cannot be used with ErrorOr endpoints.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE019, Severity: Error, Message: Method 'GetItem' uses type parameter 'T' in return type. Generic type parameters cannot be used with ErrorOr endpoints.

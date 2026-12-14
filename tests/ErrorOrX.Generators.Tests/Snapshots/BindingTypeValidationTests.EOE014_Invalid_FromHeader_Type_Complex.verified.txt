@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE014,
-      Severity: Error,
-      Message: Parameter 'header' with [FromHeader] must be string, a primitive with TryParse, or a collection thereof. Type 'global::DiagnosticTest.ComplexHeader' is not supported.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE014, Severity: Error, Message: Parameter 'header' with [FromHeader] must be string, a primitive with TryParse, or a collection thereof. Type 'global::DiagnosticTest.ComplexHeader' is not supported.

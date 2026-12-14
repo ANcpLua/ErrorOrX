@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE003,
-      Severity: Error,
-      Message: Route '/todos/{id:int}' has parameter '{id}' but no method parameter captures it
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE003, Severity: Error, Message: Route '/todos/{id:int}' has parameter '{id}' but no method parameter captures it

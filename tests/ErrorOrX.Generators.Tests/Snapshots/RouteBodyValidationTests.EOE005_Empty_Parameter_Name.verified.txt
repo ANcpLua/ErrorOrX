@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE005,
-      Severity: Error,
-      Message: Route pattern '/todos/{}' is invalid: Route contains empty parameter '{}'. Parameter names are required.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE005, Severity: Error, Message: Route pattern '/todos/{}' is invalid: Route contains empty parameter '{}'. Parameter names are required.

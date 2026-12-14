@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE012,
-      Severity: Error,
-      Message: Parameter 'page' with [AsParameters] must be a class or struct type, not 'int'
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE012, Severity: Error, Message: Parameter 'page' with [AsParameters] must be a class or struct type, not 'int'

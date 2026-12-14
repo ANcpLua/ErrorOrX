@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE021,
-      Severity: Error,
-      Message: Parameter 'filter' of type 'global::DiagnosticTest.SearchFilter' on GET endpoint requires explicit binding attribute. Use [AsParameters] for query/route expansion, [FromBody] to force body binding, or [FromServices] for DI injection.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE021, Severity: Error, Message: Parameter 'filter' of type 'global::DiagnosticTest.SearchFilter' on GET endpoint requires explicit binding attribute. Use [AsParameters] for query/route expansion, [FromBody] to force body binding, or [FromServices] for DI injection.

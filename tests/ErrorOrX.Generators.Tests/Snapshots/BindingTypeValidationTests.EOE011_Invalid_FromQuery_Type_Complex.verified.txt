@@ -1,10 +1,2 @@
-﻿{
-  GeneratedSources: [],
-  Diagnostics: [
-    {
-      Id: EOE011,
-      Severity: Error,
-      Message: Parameter 'filter' with [FromQuery] must be a primitive or collection of primitives. Type 'global::DiagnosticTest.ComplexFilter' is not supported.
-    }
-  ]
-}
+--- Diagnostics
+Id: EOE011, Severity: Error, Message: Parameter 'filter' with [FromQuery] must be a primitive or collection of primitives. Type 'global::DiagnosticTest.ComplexFilter' is not supported.
