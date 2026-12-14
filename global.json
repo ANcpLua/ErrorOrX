@@ -1,7 +1,7 @@
 {
   "sdk": {
     "version": "11.0.101",
-    "rollForward": "latestPatch",
+    "rollForward": "patch",
     "allowPrerelease": true
   },
   "msbuild-sdks": {
