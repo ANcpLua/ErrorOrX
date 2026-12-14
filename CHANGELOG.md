@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.3.0] - 2026-12-14
+
 ### Changed
 
 - Raise `ANcpLua.NET.Sdk` / `ANcpLua.NET.Sdk.Web` `4.1.0` -> `5.0.0`, which brings the shared rule set: one
