@@ -59,6 +59,12 @@ what that design needs: each endpoint runs the generated method itself, carries 
 ApiExplorer (and the OpenAPI document) lists it, and declares every response with a type (ApiExplorer drops a `null`
 type), including the union's 400 member.
 
+### OpenAPI document (`OpenApiDocumentTests.cs`)
+
+The app registers `AddErrorOrOpenApi()` and serves `/openapi/v1.json`. The tests read that document: the members of
+an `[AsParameters]` type are operation parameters (path, query, header, required as in ASP.NET Core's minimal APIs),
+and an `IFormFile` parameter is a required `string`/`binary` property of the `multipart/form-data` schema.
+
 ### Middleware Integration
 
 | Test                     | Verifies                                 |

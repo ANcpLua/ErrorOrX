@@ -152,8 +152,11 @@ dotnet publish -c Release -p:PublishAot=true -o out
 type the endpoints use that is missing from it is EOE007. [Native AOT](#native-aot) explains both.
 
 For an OpenAPI document, add `Microsoft.AspNetCore.OpenApi`. The generator then also emits
-`builder.Services.AddErrorOrOpenApi()`, which calls `AddOpenApi()` with transformers built from your XML docs; serve
-the document with `app.MapOpenApi()`.
+`builder.Services.AddErrorOrOpenApi()`, which calls `AddOpenApi()` with transformers built from your XML docs and
+handler signatures; serve the document with `app.MapOpenApi()`. ApiExplorer sees no parameters on the generated
+`RequestDelegate` endpoints, so the transformer adds them from the generator's binding: route, query and header values,
+also the members of an `[AsParameters]` type, as parameters, and form values, `IFormFile`, `IFormFileCollection` and the
+members of a `[FromForm]` record as the fields of the `multipart/form-data` request body.
 
 Full working example: [`samples/ErrorOrX.Samples.Api/Program.cs`](samples/ErrorOrX.Samples.Api/Program.cs) +
 [`TodoApi.cs`](samples/ErrorOrX.Samples.Api/TodoApi.cs).

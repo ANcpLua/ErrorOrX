@@ -92,7 +92,13 @@ public sealed partial class OpenApiTransformerGenerator
             .OrderBy(static e => e.OperationId, StringComparer.Ordinal)
             .ToList();
 
-        if (opsWithDocs.Count is 0 && opsWithParams.Count is 0) return false;
+        // Collect operations that bind form values or files (form request body schema)
+        var opsWithForm = endpoints
+            .Where(static e => !e.FormFields.IsDefaultOrEmpty)
+            .OrderBy(static e => e.OperationId, StringComparer.Ordinal)
+            .ToList();
+
+        if (opsWithDocs.Count is 0 && opsWithParams.Count is 0 && opsWithForm.Count is 0) return false;
 
         // Collect operations with parameter docs
         var opsWithParamDocs = opsWithDocs
@@ -149,11 +155,12 @@ public sealed partial class OpenApiTransformerGenerator
         // Emit parameter definitions dictionary
         if (opsWithParams.Count > 0)
         {
-            code.AppendLine("    // Pre-computed parameter definitions from handler signatures");
+            code.AppendLine("    // Pre-computed parameter definitions from handler signatures ([AsParameters] members included);");
+            code.AppendLine("    // with IsArray set, SchemaType and SchemaFormat describe the items");
             code.AppendLine(
-                "    private static readonly FrozenDictionary<string, (string Name, ParameterLocation Location, bool Required, JsonSchemaType SchemaType, string? SchemaFormat)[]> ParameterDefs =");
+                "    private static readonly FrozenDictionary<string, (string Name, ParameterLocation Location, bool Required, JsonSchemaType SchemaType, string? SchemaFormat, bool IsArray)[]> ParameterDefs =");
             code.AppendLine(
-                "        new Dictionary<string, (string, ParameterLocation, bool, JsonSchemaType, string?)[]>");
+                "        new Dictionary<string, (string, ParameterLocation, bool, JsonSchemaType, string?, bool)[]>");
             code.AppendLine("        {");
 
             foreach (var op in opsWithParams)
@@ -164,20 +171,51 @@ public sealed partial class OpenApiTransformerGenerator
                 {
                     if (!first) code.Append("), (");
 
-                    var format = p.SchemaFormat is not null ? $"\"{p.SchemaFormat}\"" : "null";
                     var locationEnum = p.Location switch
                     {
                         "path" => "ParameterLocation.Path",
                         "header" => "ParameterLocation.Header",
                         _ => "ParameterLocation.Query"
                     };
-                    var schemaTypeEnum = ToJsonSchemaTypeEnum(p.SchemaType);
-                    code.Append(
-                        $"\"{p.Name}\", {locationEnum}, {(p.Required ? "true" : "false")}, {schemaTypeEnum}, {format}");
+                    code.Append($"\"{p.Name.EscapeCSharpString()}\", {locationEnum}, ");
+                    AppendSchemaTupleTail(code, in p);
                     first = false;
                 }
 
                 code.AppendLine(")],");
+            }
+
+            code.AppendLine("        }.ToFrozenDictionary(StringComparer.Ordinal);");
+            code.AppendLine();
+        }
+
+        // Emit form request body definitions
+        if (opsWithForm.Count > 0)
+        {
+            code.AppendLine("    // Pre-computed form fields from handler signatures (form values, IFormFile, IFormFileCollection,");
+            code.AppendLine("    // [FromForm] record members); HasFiles limits the request body to multipart/form-data");
+            code.AppendLine(
+                "    private static readonly FrozenDictionary<string, (bool HasFiles, (string Name, bool Required, JsonSchemaType SchemaType, string? SchemaFormat, bool IsArray)[] Fields)> FormDefs =");
+            code.AppendLine(
+                "        new Dictionary<string, (bool, (string, bool, JsonSchemaType, string?, bool)[])>");
+            code.AppendLine("        {");
+
+            foreach (var op in opsWithForm)
+            {
+                var fields = op.FormFields.AsImmutableArray();
+                var hasFiles = fields.Any(static f => f.SchemaFormat == "binary");
+                code.Append($"            [\"{op.OperationId}\"] = ({(hasFiles ? "true" : "false")}, [(");
+                var first = true;
+                foreach (var f in fields)
+                {
+                    if (!first) code.Append("), (");
+
+                    code.Append($"\"{f.Name.EscapeCSharpString()}\", ");
+                    AppendSchemaTupleTail(code, in f);
+                    first = false;
+                }
+
+                code.AppendLine(")]),");
             }
 
             code.AppendLine("        }.ToFrozenDictionary(StringComparer.Ordinal);");
@@ -224,18 +262,53 @@ public sealed partial class OpenApiTransformerGenerator
             code.AppendLine("        {");
             code.AppendLine("            operation.Parameters ??= [];");
             code.AppendLine(
-                "            foreach (var (pName, pLocation, pRequired, pSchemaType, pSchemaFormat) in paramDefs)");
+                "            foreach (var (pName, pLocation, pRequired, pSchemaType, pSchemaFormat, pIsArray) in paramDefs)");
             code.AppendLine("            {");
-            code.AppendLine("                var schema = new OpenApiSchema { Type = pSchemaType };");
-            code.AppendLine("                if (pSchemaFormat is not null) schema.Format = pSchemaFormat;");
             code.AppendLine("                operation.Parameters.Add(new OpenApiParameter");
             code.AppendLine("                {");
             code.AppendLine("                    Name = pName,");
             code.AppendLine("                    In = pLocation,");
             code.AppendLine("                    Required = pRequired,");
-            code.AppendLine("                    Schema = schema");
+            code.AppendLine("                    Schema = CreateSchema(pSchemaType, pSchemaFormat, pIsArray)");
             code.AppendLine("                });");
             code.AppendLine("            }");
+            code.AppendLine("        }");
+            code.AppendLine();
+        }
+
+        // Emit form request body application code
+        if (opsWithForm.Count > 0)
+        {
+            code.AppendLine("        // Describe form values and files as an object schema of the form request body");
+            code.AppendLine("        if (FormDefs.TryGetValue(operationId, out var formDef))");
+            code.AppendLine("        {");
+            code.AppendLine("            var formSchema = new OpenApiSchema");
+            code.AppendLine("            {");
+            code.AppendLine("                Type = JsonSchemaType.Object,");
+            code.AppendLine("                Properties = new Dictionary<string, IOpenApiSchema>(StringComparer.Ordinal)");
+            code.AppendLine("            };");
+            code.AppendLine(
+                "            foreach (var (fName, fRequired, fSchemaType, fSchemaFormat, fIsArray) in formDef.Fields)");
+            code.AppendLine("            {");
+            code.AppendLine("                formSchema.Properties[fName] = CreateSchema(fSchemaType, fSchemaFormat, fIsArray);");
+            code.AppendLine("                if (fRequired)");
+            code.AppendLine("                    (formSchema.Required ??= new HashSet<string>(StringComparer.Ordinal)).Add(fName);");
+            code.AppendLine("            }");
+            code.AppendLine();
+            code.AppendLine("            if (operation.RequestBody is not OpenApiRequestBody requestBody)");
+            code.AppendLine("            {");
+            code.AppendLine("                requestBody = new OpenApiRequestBody { Required = true };");
+            code.AppendLine("                operation.RequestBody = requestBody;");
+            code.AppendLine("            }");
+            code.AppendLine();
+            code.AppendLine("            requestBody.Content ??= new Dictionary<string, IOpenApiMediaType>(StringComparer.Ordinal);");
+            code.Append("            SetFormSchema(requestBody.Content, \"")
+                .Append(WellKnownTypes.Constants.ContentTypeFormData)
+                .AppendLine("\", formSchema);");
+            code.AppendLine("            if (!formDef.HasFiles)");
+            code.Append("                SetFormSchema(requestBody.Content, \"")
+                .Append(WellKnownTypes.Constants.ContentTypeFormUrlEncoded)
+                .AppendLine("\", formSchema);");
             code.AppendLine("        }");
             code.AppendLine();
         }
@@ -256,10 +329,53 @@ public sealed partial class OpenApiTransformerGenerator
         code.AppendLine();
         code.AppendLine("        return Task.CompletedTask;");
         code.AppendLine("    }");
+
+        if (opsWithParams.Count > 0 || opsWithForm.Count > 0)
+        {
+            code.AppendLine();
+            code.AppendLine(
+                "    private static OpenApiSchema CreateSchema(JsonSchemaType schemaType, string? schemaFormat, bool isArray)");
+            code.AppendLine("    {");
+            code.AppendLine("        var schema = new OpenApiSchema { Type = schemaType };");
+            code.AppendLine("        if (schemaFormat is not null) schema.Format = schemaFormat;");
+            code.AppendLine("        return isArray ? new OpenApiSchema { Type = JsonSchemaType.Array, Items = schema } : schema;");
+            code.AppendLine("    }");
+        }
+
+        if (opsWithForm.Count > 0)
+        {
+            code.AppendLine();
+            code.AppendLine(
+                "    // ApiExplorer adds the form content types from AcceptsMetadata with an empty schema; keep the entry, set its schema");
+            code.AppendLine(
+                "    private static void SetFormSchema(IDictionary<string, IOpenApiMediaType> content, string contentType, OpenApiSchema schema)");
+            code.AppendLine("    {");
+            code.AppendLine("        if (content.TryGetValue(contentType, out var mediaType) && mediaType is OpenApiMediaType existing)");
+            code.AppendLine("            existing.Schema = schema;");
+            code.AppendLine("        else");
+            code.AppendLine("            content[contentType] = new OpenApiMediaType { Schema = schema };");
+            code.AppendLine("    }");
+        }
+
         code.AppendLine("}");
         code.AppendLine();
 
         return true;
+    }
+
+    /// <summary>
+    ///     Appends <c>Required, SchemaType, SchemaFormat, IsArray</c> of a parameter or form field tuple.
+    /// </summary>
+    private static void AppendSchemaTupleTail(StringBuilder code, in OpenApiParameterInfo p)
+    {
+        var format = p.SchemaFormat is not null ? $"\"{p.SchemaFormat}\"" : "null";
+        code.Append(p.Required ? "true" : "false")
+            .Append(", ")
+            .Append(ToJsonSchemaTypeEnum(p.SchemaType))
+            .Append(", ")
+            .Append(format)
+            .Append(", ")
+            .Append(p.IsArray ? "true" : "false");
     }
 
     private static bool EmitSchemaTransformer(StringBuilder code, ImmutableArray<TypeMetadataInfo> types)

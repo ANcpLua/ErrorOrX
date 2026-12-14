@@ -1,3 +1,4 @@
+using ANcpLua.Roslyn.Utilities.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -49,7 +50,7 @@ public sealed partial class OpenApiTransformerGenerator
         var containingTypeFqn = containingType.GetFullyQualifiedName();
         var (tagName, operationId) = EndpointNameHelper.GetEndpointIdentity(containingTypeFqn, method.Name);
 
-        var parameters = ExtractParameterDefinitions(method, pattern);
+        var (parameters, formFields) = ExtractParameterDefinitions(method, httpMethod, pattern);
 
         return new OpenApiEndpointInfo(
             operationId,
@@ -59,7 +60,8 @@ public sealed partial class OpenApiTransformerGenerator
             httpMethod.ToUpperInvariant(),
             pattern,
             new EquatableArray<(string, string)>(parameterDocs),
-            new EquatableArray<OpenApiParameterInfo>(parameters));
+            new EquatableArray<OpenApiParameterInfo>(parameters),
+            new EquatableArray<OpenApiParameterInfo>(formFields));
     }
 
     private static (string? summary, string? description) ParseXmlDoc(string? xml)
@@ -134,178 +136,162 @@ public sealed partial class OpenApiTransformerGenerator
         return [.. parameters];
     }
 
-    private static ImmutableArray<OpenApiParameterInfo> ExtractParameterDefinitions(
-        IMethodSymbol method, string pattern)
+    /// <summary>
+    ///     Describes the handler's parameters from the binding <see cref="ErrorOrEndpointGenerator.BindParameters" />
+    ///     computes for the generated invoker, so the document lists what the endpoint reads: route, query and header
+    ///     values (also the members of an <c>[AsParameters]</c> type) as parameters, and form values and files as the
+    ///     fields of the form request body. JSON bodies are left to the <c>AcceptsMetadata</c> the endpoint carries;
+    ///     services, <c>HttpContext</c>, <c>CancellationToken</c>, streams, <c>IFormCollection</c> and
+    ///     <c>BindAsync</c>/<c>IBindableFromHttpContext</c> types have no schema to describe.
+    /// </summary>
+    private static (ImmutableArray<OpenApiParameterInfo> Parameters, ImmutableArray<OpenApiParameterInfo> FormFields)
+        ExtractParameterDefinitions(IMethodSymbol method, string httpMethod, string pattern)
     {
         var routeParams = RouteValidator.ExtractRouteParameters(pattern);
-        var routeParamNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var routeParamNames = routeParams
+            .Select(static r => r.Name)
+            .ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // ErrorOrEndpoint with a method outside HttpVerb is mapped with Get's binding rules (ProcessAttributeFlow).
+        var verb = HttpVerbExtensions.ParseMethodString(httpMethod) ?? HttpVerb.Get;
+
+        // ErrorOrEndpointGenerator reports the binding diagnostics; an invalid binding generates no endpoint.
+        var binding = ErrorOrEndpointGenerator.BindParameters(
+            method, routeParamNames, ImmutableArray.CreateBuilder<DiagnosticInfo>(), verb);
+        if (!binding.IsValid || binding.Parameters.IsDefaultOrEmpty)
+            return (ImmutableArray<OpenApiParameterInfo>.Empty, ImmutableArray<OpenApiParameterInfo>.Empty);
+
+        var parameters = ImmutableArray.CreateBuilder<OpenApiParameterInfo>();
+        var formFields = ImmutableArray.CreateBuilder<OpenApiParameterInfo>();
+        foreach (var parameter in binding.Parameters.AsImmutableArray())
+            CollectParameterDefinitions(in parameter, routeParams, parameters, formFields);
+
+        return (parameters.ToImmutable(), formFields.ToImmutable());
+    }
+
+    private static void CollectParameterDefinitions(
+        in EndpointParameter parameter,
+        ImmutableArray<RouteParameterInfo> routeParams,
+        ImmutableArray<OpenApiParameterInfo>.Builder parameters,
+        ImmutableArray<OpenApiParameterInfo>.Builder formFields)
+    {
+        var name = parameter.KeyName ?? parameter.Name;
+
+        switch (parameter.Source)
+        {
+            case ParameterSource.AsParameters:
+                // Constructor parameters first, then the settable properties, the order the invoker binds them in.
+                foreach (var child in parameter.Children.AsImmutableArray())
+                    CollectParameterDefinitions(in child, routeParams, parameters, formFields);
+                if (!parameter.InitProperties.IsDefaultOrEmpty)
+                {
+                    foreach (var property in parameter.InitProperties.AsImmutableArray())
+                        CollectParameterDefinitions(in property, routeParams, parameters, formFields);
+                }
+
+                return;
+
+            case ParameterSource.Route or ParameterSource.Query or ParameterSource.Header:
+            {
+                if (GetParameterSchema(in parameter) is not { } schema) return;
+
+                if (parameter.Source == ParameterSource.Route)
+                {
+                    // Route values match the template ignoring case; the document names them as the template does.
+                    var routeParam = FindRouteParameter(routeParams, name);
+                    parameters.Add(new OpenApiParameterInfo(routeParam?.Name ?? name, "path",
+                        routeParam is not { IsOptional: true }, schema.SchemaType, schema.SchemaFormat));
+                    return;
+                }
+
+                var location = parameter.Source == ParameterSource.Header ? "header" : "query";
+                parameters.Add(new OpenApiParameterInfo(name, location, IsRequired(in parameter), schema.SchemaType,
+                    schema.SchemaFormat, parameter.IsCollection));
+                return;
+            }
+
+            case ParameterSource.FormFile:
+                formFields.Add(new OpenApiParameterInfo(name, "form", IsRequired(in parameter), "string", "binary"));
+                return;
+
+            case ParameterSource.FormFiles:
+                formFields.Add(new OpenApiParameterInfo(name, "form", IsRequired(in parameter), "string", "binary",
+                    IsArray: true));
+                return;
+
+            case ParameterSource.Form:
+            {
+                // A [FromForm] record binds its constructor parameters as top-level form fields.
+                if (!parameter.Children.IsDefaultOrEmpty)
+                {
+                    foreach (var child in parameter.Children.AsImmutableArray())
+                        CollectParameterDefinitions(in child, routeParams, parameters, formFields);
+                    return;
+                }
+
+                if (GetParameterSchema(in parameter) is not { } schema) return;
+
+                formFields.Add(new OpenApiParameterInfo(name, "form", IsRequired(in parameter), schema.SchemaType,
+                    schema.SchemaFormat, parameter.IsCollection));
+                return;
+            }
+
+            default:
+                return;
+        }
+    }
+
+    /// <summary>
+    ///     A value without a default that is not nullable must be sent, as in ASP.NET Core's minimal APIs; an
+    ///     <c>[AsParameters]</c> property never has a default (its initializer does not count).
+    /// </summary>
+    private static bool IsRequired(in EndpointParameter parameter)
+    {
+        return !parameter.IsNullable && !parameter.HasDefaultValue;
+    }
+
+    /// <summary>
+    ///     The schema of a route, query, header or form value, or of a collection's items. Enums and types with
+    ///     <c>TryParse</c> travel as strings; anything else has no schema here.
+    /// </summary>
+    private static (string SchemaType, string? SchemaFormat)? GetParameterSchema(in EndpointParameter parameter)
+    {
+        if (parameter.CustomBinding is CustomBindingMethod.BindAsync or CustomBindingMethod.BindAsyncWithParam
+            or CustomBindingMethod.Bindable)
+        {
+            return null;
+        }
+
+        var typeFqn = parameter.IsCollection ? parameter.CollectionItemTypeFqn : parameter.TypeFqn;
+        if (typeFqn is null) return null;
+
+        if (GetOpenApiSchema(typeFqn) is { } schema) return schema;
+
+        var isEnum = parameter.IsCollection ? parameter.IsCollectionItemEnum : parameter.IsEnum;
+        return isEnum || parameter.CustomBinding is CustomBindingMethod.TryParse or CustomBindingMethod.TryParseWithFormat
+            ? ("string", null)
+            : null;
+    }
+
+    private static RouteParameterInfo? FindRouteParameter(ImmutableArray<RouteParameterInfo> routeParams, string name)
+    {
         foreach (var rp in routeParams)
-            routeParamNames.Add(rp.Name);
-
-        var parameters = new List<OpenApiParameterInfo>();
-
-        foreach (var param in method.Parameters)
         {
-            var typeFqn = param.Type.ToDisplayString();
-
-            // Skip special types (services, context, etc.)
-            if (IsSkippedParameterType(param, typeFqn)) continue;
-
-            // Check explicit binding attributes
-            var (explicitLocation, explicitName) = GetExplicitBinding(param);
-
-            string name;
-            string location;
-            bool required;
-
-            if (explicitLocation is not null)
-            {
-                // Explicit attribute wins
-                name = explicitName ?? param.Name;
-                location = explicitLocation;
-                required = location == "path"
-                    ? !IsOptionalRouteParameter(routeParams, name)
-                    : param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
-                      !param.HasExplicitDefaultValue;
-            }
-            else if (routeParamNames.Contains(param.Name))
-            {
-                // Route parameter
-                name = param.Name;
-                location = "path";
-                required = !IsOptionalRouteParameter(routeParams, param.Name);
-            }
-            else if (IsPrimitiveType(typeFqn) || param.Type.UnwrapNullable().TypeKind == TypeKind.Enum)
-            {
-                // Primitive not in route = query
-                name = param.Name;
-                location = "query";
-                required = param.Type.NullableAnnotation != NullableAnnotation.Annotated &&
-                           !param.HasExplicitDefaultValue;
-            }
-            else
-            {
-                // Complex type without explicit binding - skip (it's body or service)
-                continue;
-            }
-
-            var (schemaType, schemaFormat) = GetOpenApiSchema(typeFqn);
-            parameters.Add(new OpenApiParameterInfo(name, location, required, schemaType, schemaFormat));
-        }
-
-        return [.. parameters];
-    }
-
-    private static bool IsOptionalRouteParameter(ImmutableArray<RouteParameterInfo> routeParams, string name)
-    {
-        foreach (var rp in routeParams)
-        {
-            if (string.Equals(rp.Name, name, StringComparison.OrdinalIgnoreCase) && rp.IsOptional)
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsSkippedParameterType(IParameterSymbol param, string typeFqn)
-    {
-        // Skip special framework types
-        if (typeFqn is WellKnownTypes.HttpContext or WellKnownTypes.CancellationToken
-            or WellKnownTypes.FormFile or WellKnownTypes.FormFileCollection
-            or WellKnownTypes.Stream or WellKnownTypes.PipeReader or WellKnownTypes.FormCollection)
-        {
-            return true;
-        }
-
-        // Skip interface types (services)
-        if (param.Type.TypeKind == TypeKind.Interface) return true;
-
-        // Skip abstract types (services)
-        if (param.Type is { IsAbstract: true, TypeKind: TypeKind.Class }) return true;
-
-        // Skip [FromServices] / [FromKeyedServices] / [FromBody] / [FromForm]
-        foreach (var attr in param.GetAttributes())
-        {
-            var attrName = attr.AttributeClass?.ToDisplayString();
-            if (attrName is WellKnownTypes.FromServicesAttribute or WellKnownTypes.FromBodyAttribute
-                or WellKnownTypes.FromFormAttribute or WellKnownTypes.FromKeyedServicesAttribute)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static (string? Location, string? Name) GetExplicitBinding(ISymbol param)
-    {
-        foreach (var attr in param.GetAttributes())
-        {
-            var attrName = attr.AttributeClass?.ToDisplayString();
-            switch (attrName)
-            {
-                case WellKnownTypes.FromRouteAttribute:
-                {
-                    var name = GetAttributeStringArg(attr, "Name");
-                    return ("path", name);
-                }
-                case WellKnownTypes.FromQueryAttribute:
-                {
-                    var name = GetAttributeStringArg(attr, "Name");
-                    return ("query", name);
-                }
-                case WellKnownTypes.FromHeaderAttribute:
-                {
-                    var name = GetAttributeStringArg(attr, "Name");
-                    return ("header", name);
-                }
-            }
-        }
-
-        return (null, null);
-    }
-
-    private static string? GetAttributeStringArg(AttributeData attr, string propName)
-    {
-        foreach (var kvp in attr.NamedArguments)
-        {
-            if (kvp.Key == propName && kvp.Value.Value is string s && !string.IsNullOrWhiteSpace(s))
-                return s;
+            if (string.Equals(rp.Name, name, StringComparison.OrdinalIgnoreCase))
+                return rp;
         }
 
         return null;
     }
 
-    private static bool IsPrimitiveType(string typeFqn)
+    /// <summary>
+    ///     The schema of a primitive type named as <see cref="EndpointParameter.TypeFqn" /> names it
+    ///     (<c>int</c>, <c>global::System.Guid</c>, <c>int?</c>), or <see langword="null" /> for any other type.
+    /// </summary>
+    private static (string SchemaType, string? SchemaFormat)? GetOpenApiSchema(string typeFqn)
     {
-        // Strip nullable wrapper
-        var type = typeFqn.EndsWithOrdinal("?") ? typeFqn.Substring(0, typeFqn.Length - 1) : typeFqn;
-
-        return type is "int" or "System.Int32"
-            or "long" or "System.Int64"
-            or "short" or "System.Int16"
-            or "uint" or "System.UInt32"
-            or "ulong" or "System.UInt64"
-            or "ushort" or "System.UInt16"
-            or "byte" or "System.Byte"
-            or "sbyte" or "System.SByte"
-            or "bool" or "System.Boolean"
-            or "decimal" or "System.Decimal"
-            or "double" or "System.Double"
-            or "float" or "System.Single"
-            or "string" or "System.String"
-            or "System.Guid"
-            or "System.DateTime"
-            or "System.DateTimeOffset"
-            or "System.DateOnly"
-            or "System.TimeOnly"
-            or "System.TimeSpan";
-    }
-
-    private static (string SchemaType, string? SchemaFormat) GetOpenApiSchema(string typeFqn)
-    {
-        // Strip nullable wrapper
-        var type = typeFqn.EndsWithOrdinal("?") ? typeFqn.Substring(0, typeFqn.Length - 1) : typeFqn;
+        var type = typeFqn.TrimEnd('?');
+        if (type.StartsWithOrdinal("global::")) type = type.Substring("global::".Length);
 
         return type switch
         {
@@ -327,7 +313,8 @@ public sealed partial class OpenApiTransformerGenerator
             "System.DateOnly" => ("string", "date"),
             "System.TimeOnly" => ("string", "time"),
             "System.TimeSpan" => ("string", "duration"),
-            _ => ("string", null)
+            "string" or "System.String" => ("string", null),
+            _ => null
         };
     }
 

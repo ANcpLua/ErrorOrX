@@ -114,8 +114,135 @@ public sealed class OpenApiTransformerEmissionTests
         result.Produces(TransformersHintName).Compiles();
         result.File(TransformersHintName, static content =>
         {
-            content.Should().Contain("(\"id\", ParameterLocation.Path, false, JsonSchemaType.Integer, \"int32\")");
-            content.Should().Contain("(\"order\", ParameterLocation.Query, false, JsonSchemaType.String, null)");
+            content.Should().Contain("(\"id\", ParameterLocation.Path, false, JsonSchemaType.Integer, \"int32\", false)");
+            content.Should().Contain("(\"order\", ParameterLocation.Query, false, JsonSchemaType.String, null, false)");
         });
+    }
+
+    /// <summary>
+    ///     The members of an <c>[AsParameters]</c> type are parameters of their own, as ASP.NET Core's minimal APIs
+    ///     describe them: constructor parameters, then settable properties, each with its location, its schema and
+    ///     whether it is required (a property's initializer is no default). A route value takes the template's name.
+    /// </summary>
+    [Fact]
+    public async Task AsParameters_Members_Become_Parameters()
+    {
+        const string AsParametersSource = """
+                                          #nullable enable
+                                          using ErrorOr;
+                                          using Microsoft.AspNetCore.Http;
+                                          using Microsoft.AspNetCore.Mvc;
+
+                                          namespace ErrorOr
+                                          {
+                                              [System.AttributeUsage(System.AttributeTargets.Method)]
+                                              public sealed class GetAttribute : System.Attribute
+                                              {
+                                                  public GetAttribute(string pattern) => Pattern = pattern;
+                                                  public string Pattern { get; }
+                                              }
+                                          }
+
+                                          namespace OpenApiProbe
+                                          {
+                                              public enum SortOrder { Asc, Desc }
+
+                                              public sealed record PaginationQuery(
+                                                  int PageSize = 20,
+                                                  string? Cursor = null,
+                                                  [FromHeader(Name = "X-Tenant")] string Tenant = "default");
+
+                                              public sealed class DocumentFilter
+                                              {
+                                                  public int FolderId { get; set; }
+                                                  public int Limit { get; set; } = 10;
+                                                  public string? Search { get; set; }
+                                                  [FromQuery(Name = "sort_by")] public SortOrder SortBy { get; init; }
+                                                  public int[]? Tags { get; set; }
+                                                  public System.DateTime? Since { get; set; }
+                                              }
+
+                                              public static class DocumentApi
+                                              {
+                                                  [Get("/documents")]
+                                                  public static ErrorOr<string> GetDocuments([AsParameters] PaginationQuery pagination)
+                                                      => $"{pagination.PageSize}";
+
+                                                  [Get("/folders/{folderId:int}/documents")]
+                                                  public static ErrorOr<string> Search([AsParameters] DocumentFilter filter)
+                                                      => $"{filter.FolderId}";
+                                              }
+                                          }
+                                          """;
+
+        await VerifyTransformersAsync(AsParametersSource);
+    }
+
+    /// <summary>
+    ///     Form values and files are the fields of an object schema in the form request body: <c>IFormFile</c> is a
+    ///     binary string, <c>IFormFileCollection</c> and <c>IReadOnlyList&lt;IFormFile&gt;</c> (both read from
+    ///     <c>form.Files</c>) an array of them, a <c>[FromForm]</c> record contributes its constructor parameters, and a
+    ///     field without a default that is not nullable is required. An endpoint without files also accepts
+    ///     <c>application/x-www-form-urlencoded</c>.
+    /// </summary>
+    [Fact]
+    public async Task Form_Values_And_Files_Become_The_Form_Request_Body()
+    {
+        const string FormSource = """
+                                  #nullable enable
+                                  using System.Collections.Generic;
+                                  using ErrorOr;
+                                  using Microsoft.AspNetCore.Http;
+                                  using Microsoft.AspNetCore.Mvc;
+
+                                  namespace ErrorOr
+                                  {
+                                      [System.AttributeUsage(System.AttributeTargets.Method)]
+                                      public sealed class PostAttribute : System.Attribute
+                                      {
+                                          public PostAttribute(string pattern) => Pattern = pattern;
+                                          public string Pattern { get; }
+                                      }
+                                  }
+
+                                  namespace OpenApiProbe
+                                  {
+                                      public sealed record UploadForm(string Title, IFormFile Attachment, int? Pages = null);
+
+                                      public static class UploadApi
+                                      {
+                                          [Post("/documents")]
+                                          public static ErrorOr<string> Upload(IFormFile file) => file.FileName;
+
+                                          [Post("/documents/batch")]
+                                          public static ErrorOr<string> UploadMany(IFormFileCollection files) => $"{files.Count}";
+
+                                          [Post("/documents/list")]
+                                          public static ErrorOr<string> UploadList(IReadOnlyList<IFormFile> files) => $"{files.Count}";
+
+                                          [Post("/documents/titled")]
+                                          public static ErrorOr<string> UploadTitled(IFormFile? file, [FromForm] string title, [FromForm] int[] tags)
+                                              => title;
+
+                                          [Post("/documents/form")]
+                                          public static ErrorOr<string> UploadWithForm([FromForm] UploadForm form) => form.Title;
+
+                                          [Post("/notes")]
+                                          public static ErrorOr<string> Note([FromForm] string text, [FromForm] int? priority) => text;
+                                      }
+                                  }
+                                  """;
+
+        await VerifyTransformersAsync(FormSource);
+    }
+
+    private static async Task VerifyTransformersAsync(string source)
+    {
+        using var scope = TestConfiguration.WithAdditionalReferences(
+            [.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromFormAttribute), typeof(IFormFile)]);
+        using var result = await Test<OpenApiTransformerGenerator>.Run(source, TestContext.Current.CancellationToken);
+
+        await Snapshot.MatchAsync(GeneratorTestBase.Describe(result));
+        result.Produces(TransformersHintName).Compiles();
     }
 }

@@ -13,14 +13,16 @@ internal readonly record struct JsonContextInfo(
     LocationInfo Location = default);
 
 /// <summary>
-///     Represents a parameter for OpenAPI documentation.
+///     A parameter (<c>path</c>, <c>query</c>, <c>header</c>) or form field (<c>form</c>) for OpenAPI documentation.
+///     When <see cref="IsArray" /> is set, <see cref="SchemaType" /> and <see cref="SchemaFormat" /> describe the items.
 /// </summary>
 internal readonly record struct OpenApiParameterInfo(
     string Name,
     string Location,
     bool Required,
     string SchemaType,
-    string? SchemaFormat);
+    string? SchemaFormat,
+    bool IsArray = false);
 
 /// <summary>
 ///     Immutable endpoint info for OpenAPI generation.
@@ -33,7 +35,8 @@ internal readonly record struct OpenApiEndpointInfo(
     string HttpMethod,
     string Pattern,
     EquatableArray<(string ParamName, string Description)> ParameterDocs,
-    EquatableArray<OpenApiParameterInfo> Parameters);
+    EquatableArray<OpenApiParameterInfo> Parameters,
+    EquatableArray<OpenApiParameterInfo> FormFields);
 
 /// <summary>
 ///     Immutable type metadata for schema generation.

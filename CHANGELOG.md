@@ -36,6 +36,25 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The OpenAPI document lacked two kinds of handler parameters (measured 2026-12-14 in a consumer on ErrorOrX 7.2.0):
+  the members of an `[AsParameters]` type appeared as no parameters, and an `IFormFile` endpoint showed
+  `multipart/form-data` with an empty schema. The operation transformer of `AddErrorOrOpenApi()` now reads the binding
+  the generator emits the invoker from (`ErrorOrEndpointGenerator.BindParameters`) instead of re-deriving part of it,
+  and describes them as ASP.NET Core 11.0.1 describes the same minimal API handlers (compared on 2026-12-14):
+  - The constructor parameters and settable properties of an `[AsParameters]` type are query, route or header
+    parameters with their schema; one without a default that is not nullable is required, and a property's
+    initializer is no default.
+  - `IFormFile` is a `type: string, format: binary` property named after the parameter in an object schema under the
+    request body's `multipart/form-data` content, listed in `required` unless it is nullable. `IFormFileCollection`
+    and `IReadOnlyList<IFormFile>` (both read from `form.Files`; ASP.NET Core describes the latter as a JSON body) are
+    arrays of it, and `[FromForm]` values and the constructor parameters of a `[FromForm]` record are properties
+    beside them. Without files the same schema also goes under `application/x-www-form-urlencoded`.
+  - Query and header collections of primitives (`int[]`, `HashSet<int>`) are arrays and `TryParse` types strings;
+    earlier documents left both out. A path parameter is spelled as in the route template.
+  - Not described: a `[FromForm]` class without a public constructor with parameters, `IFormCollection`,
+    `BindAsync` and `IBindableFromHttpContext` types, and default values. Numbers keep their single `type`, where
+    ASP.NET Core writes `["integer", "string"]` with a pattern, and `[FromForm]` record fields keep the parameter's
+    spelling (`Title`), where ASP.NET Core's schema uses the JSON name (`title`); form lookup ignores case.
 - `BindingCodeEmitter.BuildArgumentExpression` had a branch for service parameters inside its route branch that
   could not run. It is removed; the generated code is the same.
 

@@ -128,7 +128,7 @@ public abstract class GeneratorTestBase
     ///     ordered by hint name, then a <c>--- Diagnostics</c> line with one <c>Id: …, Severity: …, Message: …</c> line
     ///     per diagnostic, ordered by id.
     /// </summary>
-    private static string Describe(GeneratorResult result)
+    internal static string Describe(GeneratorResult result)
     {
         var text = new StringBuilder();
 

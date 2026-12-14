@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using ErrorOr.Generated;
 
 namespace ErrorOrX.Integration.Tests;
 
@@ -12,6 +13,7 @@ public sealed class IntegrationTestApp
     public static void Configure(WebApplication app)
     {
         app.MapErrorOrEndpoints();
+        app.MapOpenApi();
         app.UseAuthentication();
         app.UseAuthorization();
     }
@@ -42,6 +44,7 @@ public sealed class IntegrationTestApp
         services.AddSingleton<IDeclaredErrorService, DeclaredErrorService>();
 
         services.AddErrorOrEndpoints();
+        services.AddErrorOrOpenApi();
     }
 }
 
@@ -233,6 +236,18 @@ public static class TestEndpoints
         return "secure";
     }
 
+    [Get("/parity/openapi/folders/{folderId}/documents")]
+    public static ErrorOr<string> OpenApiDocuments([AsParameters] OpenApiPageQuery page)
+    {
+        return $"{page.FolderId}:{page.PageSize}:{page.Cursor}:{page.Tenant}";
+    }
+
+    [Post("/parity/openapi/upload")]
+    public static ErrorOr<string> OpenApiUpload(IFormFile file)
+    {
+        return file.FileName;
+    }
+
     [Get("/parity/sse")]
     public static ErrorOr<IAsyncEnumerable<SseItem<string>>> StreamEvents(bool? fail = null, CancellationToken ct = default)
     {
@@ -270,6 +285,12 @@ public record TestDto(string Name);
 public readonly record struct PointStruct(int X, int Y);
 
 public sealed record AsParamsBodyRequest(string Id, [FromBody] TestDto Body);
+
+public sealed record OpenApiPageQuery(int FolderId, int PageSize = 20, string? Cursor = null)
+{
+    [FromHeader(Name = "X-Tenant")]
+    public string Tenant { get; init; } = "";
+}
 
 public sealed record AsParamsFormRequest([FromForm] string Label, [FromForm] int Count = 1);
 
