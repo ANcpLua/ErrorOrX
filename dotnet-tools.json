@@ -17,7 +17,7 @@
       "rollForward": false
     },
     "reftrace": {
-      "version": "0.23.0",
+      "version": "0.23.2",
       "commands": [
         "ref"
       ],
