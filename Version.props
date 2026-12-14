@@ -63,6 +63,6 @@
         <!-- renovate: datasource=nuget depName=Microsoft.AspNetCore.TestHost -->
         <MicrosoftAspNetCoreTestHostVersion>11.0.1</MicrosoftAspNetCoreTestHostVersion>
         <!-- renovate: datasource=nuget depName=Asp.Versioning.Http -->
-        <AspVersioningHttpVersion>10.0.0</AspVersioningHttpVersion>
+        <AspVersioningHttpVersion>10.2.3</AspVersioningHttpVersion>
     </PropertyGroup>
 </Project>
