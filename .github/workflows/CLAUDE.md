@@ -7,6 +7,7 @@ CI/CD workflows for ErrorOrX.
 | Workflow             | Trigger              | Purpose                                                            |
 |----------------------|----------------------|-------------------------------------------------------------------|
 | `nuget-publish.yml`  | Tag push (`v*`)      | Runs `warnings.yml` first, then pack + `dotnet nuget push --skip-duplicate` to NuGet (version from the tag) |
+| `tests.yml`          | PR / push to `main`  | **Gate**: builds `ErrorOrX.slnx` in Release and runs its tests; the job `tests` is a required check of `main` |
 | `warnings.yml`       | PR / push to `main`, called by `nuget-publish.yml` | **Gate**: `ref warnings --gate` builds `ErrorOrX.slnx` and runs Rider's inspections; fails on any warning or error of either (root `CLAUDE.md`, "Warnings") |
 | `aot-publish.yml`    | PR / push to `main`  | **Gate**: Native AOT publish of a package-based sample; fails on any trim/AOT `ILxxxx` warning, then runs the binary and fails unless its requests return the expected codes |
 | `version-check.yml`  | PR / push            | Audits version consistency                                        |

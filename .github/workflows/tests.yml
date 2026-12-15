@@ -1,0 +1,31 @@
+name: Tests
+
+# Builds ErrorOrX.slnx in Release and runs every test of it, the same two commands nuget-publish.yml runs
+# on a release tag. The job `tests` is a required check of the ruleset ci-required-checks, so Renovate's
+# pull requests merge only when it is green.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build ErrorOrX.slnx -c Release
+
+      - name: Test
+        run: dotnet test --solution ErrorOrX.slnx -c Release --no-build
