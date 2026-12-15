@@ -28,7 +28,7 @@
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
         <ANcpLuaRoslynUtilitiesVersion>6.0.10</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
-        <MicrosoftCodeAnalysisAnalyzersVersion>5.12.0</MicrosoftCodeAnalysisAnalyzersVersion>
+        <MicrosoftCodeAnalysisAnalyzersVersion>5.13.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
         <MicrosoftCodeAnalysisCSharpVersion>5.12.0</MicrosoftCodeAnalysisCSharpVersion>
         <!-- renovate: datasource=nuget depName=ErrorProne.NET.CoreAnalyzers -->
