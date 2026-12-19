@@ -21,7 +21,7 @@ public sealed partial class ErrorOrEndpointGenerator
             .ThenBy(static v => v.MinorVersion ?? 0)
             .ToImmutableArray();
 
-        return new VersionSetContext(sortedVersions, hasVersionNeutral);
+        return new VersionSetContext(new EquatableArray<ApiVersionInfo>(sortedVersions), hasVersionNeutral);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public sealed partial class ErrorOrEndpointGenerator
     ///     Aggregated version set information with hasVersioning flag.
     /// </summary>
     private readonly record struct VersionSetContext(
-        ImmutableArray<ApiVersionInfo> AllVersions,
+        EquatableArray<ApiVersionInfo> AllVersions,
         bool HasVersionNeutralEndpoints)
     {
         public bool HasVersioning => !AllVersions.IsDefaultOrEmpty || HasVersionNeutralEndpoints;
