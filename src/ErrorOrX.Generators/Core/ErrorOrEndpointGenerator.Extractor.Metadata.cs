@@ -29,10 +29,10 @@ public sealed partial class ErrorOrEndpointGenerator
         // declarations, so sort accumulated policies to keep emit and the cache key deterministic.
         var policies = auth.Policies.IsDefaultOrEmpty
             ? auth.Policies
-            : [.. auth.Policies.OrderBy(static p => p, StringComparer.Ordinal)];
+            : new EquatableArray<string>([.. auth.Policies.OrderBy(static p => p, StringComparer.Ordinal)]);
 
         return new MiddlewareInfo(
-            auth.Required, new EquatableArray<string>(policies), auth.AllowAnonymous,
+            auth.Required, policies, auth.AllowAnonymous,
             rateLimit.Enabled, rateLimit.Policy, rateLimit.Disabled,
             cache.Enabled, cache.Policy, cache.Duration,
             cors.Enabled, cors.Policy, cors.Disabled);
@@ -66,9 +66,10 @@ public sealed partial class ErrorOrEndpointGenerator
 
             // Accumulate policies rather than overwriting
             var policies = policy is not null
-                ? current.Policies.IsDefault
-                    ? [policy]
-                    : current.Policies.Add(policy)
+                ? new EquatableArray<string>(
+                    current.Policies.IsDefaultOrEmpty
+                        ? [policy]
+                        : current.Policies.AsImmutableArray().Add(policy))
                 : current.Policies;
 
             return current with
@@ -419,7 +420,7 @@ public sealed partial class ErrorOrEndpointGenerator
     }
 
     // Helper records for middleware extraction
-    private readonly record struct AuthInfo(bool Required, ImmutableArray<string> Policies, bool AllowAnonymous);
+    private readonly record struct AuthInfo(bool Required, EquatableArray<string> Policies, bool AllowAnonymous);
 
     private readonly record struct RateLimitInfo(bool Enabled, string? Policy, bool Disabled);
 
