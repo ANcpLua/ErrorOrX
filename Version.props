@@ -26,7 +26,7 @@
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
         <MeziantouAnalyzerVersion>3.0.359</MeziantouAnalyzerVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
-        <ANcpLuaRoslynUtilitiesVersion>6.0.30</ANcpLuaRoslynUtilitiesVersion>
+        <ANcpLuaRoslynUtilitiesVersion>6.0.32</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
         <MicrosoftCodeAnalysisAnalyzersVersion>5.13.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
