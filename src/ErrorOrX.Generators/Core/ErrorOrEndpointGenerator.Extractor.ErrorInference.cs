@@ -160,7 +160,16 @@ public sealed partial class ErrorOrEndpointGenerator
         if (factoryName == "Custom" && invocation is not null)
         {
             var customInfo = ExtractCustomErrorInfo(semanticModel, invocation);
-            if (customInfo is { } info && seenCustomCodes.Add(info.ErrorCode)) customErrors.Add(info);
+            if (customInfo is { } info)
+            {
+                if (seenCustomCodes.Add(info.ErrorCode)) customErrors.Add(info);
+            }
+            else if (seenCustomCodes.Add("<dynamic>"))
+            {
+                // Non-constant Error.Custom(...) cannot be represented in a typed Results<...> union;
+                // record a dynamic sentinel so ComputeReturnType falls back to IResult/ToProblem instead of throwing.
+                customErrors.Add(new CustomErrorInfo("<dynamic>", HttpStatusCode: null));
+            }
 
             return true;
         }
@@ -272,18 +281,7 @@ public sealed partial class ErrorOrEndpointGenerator
 
         invocation = inv;
 
-        // Fast-path: Error.X(...) where Error is a simple identifier
-        if (inv.Expression is MemberAccessExpressionSyntax
-            {
-                Expression: IdentifierNameSyntax { Identifier.Text: "Error" },
-                Name: IdentifierNameSyntax { Identifier.Text: var name }
-            })
-        {
-            factoryName = name;
-            return true;
-        }
-
-        // Semantic fallback: resolve invoked method and ensure it's actually ErrorOr.Error.<X>
+        // Always verify via semantic model that the invoked method belongs to ErrorOr.Error
         if (semanticModel.GetSymbolInfo(inv).Symbol is not IMethodSymbol symbol ||
             !ErrorOrContext.MatchesType(symbol.ContainingType, WellKnownTypes.ErrorStruct))
         {

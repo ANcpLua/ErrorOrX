@@ -43,6 +43,48 @@ public sealed partial class ErrorOrEndpointGenerator
         spc.AddSource("ErrorOrJsonContext.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
     }
 
+    private static void ReportJsonContextDiagnostics(SourceProductionContext spc,
+        ImmutableArray<JsonContextInfo> userContexts)
+    {
+        if (userContexts is not { IsDefaultOrEmpty: false, Length: > 0 })
+            return;
+
+        var registeredTypes = new HashSet<string>();
+        foreach (var ctx in userContexts)
+        {
+            foreach (var typeFqn in ctx.SerializableTypes)
+                registeredTypes.Add(typeFqn);
+        }
+
+        var missingProblemDetails = !registeredTypes.Any(static rt =>
+            WellKnownTypes.Fqn.ProblemDetails.TypeNamesEqual(rt));
+        var missingValidationProblemDetails = !registeredTypes.Any(static rt =>
+            WellKnownTypes.Fqn.HttpValidationProblemDetails.TypeNamesEqual(rt));
+
+        var primaryContext = userContexts[0];
+        var primaryFullName = primaryContext.Namespace is not null
+            ? $"{primaryContext.Namespace}.{primaryContext.ClassName}"
+            : primaryContext.ClassName;
+
+        // Report EOE025 if none of the user's JsonSerializerContexts specifies CamelCase
+        if (!userContexts.Any(static ctx => ctx.HasCamelCasePolicy))
+        {
+            spc.ReportDiagnostic(Diagnostic.Create(
+                Descriptors.MissingCamelCasePolicy,
+                primaryContext.Location.ToLocationOrNone(),
+                primaryFullName));
+        }
+
+        // Report EOE036 if ProblemDetails / HttpValidationProblemDetails are not registered
+        if (missingProblemDetails || missingValidationProblemDetails)
+        {
+            spc.ReportDiagnostic(Diagnostic.Create(
+                Descriptors.JsonContextMissingProblemDetails,
+                primaryContext.Location.ToLocationOrNone(),
+                primaryFullName));
+        }
+    }
+
     private static void EmitJsonContextHelper(SourceProductionContext spc, List<string> jsonTypes,
         ImmutableArray<JsonContextInfo> userContexts)
     {
@@ -78,24 +120,6 @@ public sealed partial class ErrorOrEndpointGenerator
         if (missingProblemDetails) missingTypes.Add(WellKnownTypes.Fqn.ProblemDetails);
 
         if (missingValidationProblemDetails) missingTypes.Add(WellKnownTypes.Fqn.HttpValidationProblemDetails);
-
-        // Report EOE025 if user context lacks CamelCase policy
-        if (!userContext.HasCamelCasePolicy)
-        {
-            spc.ReportDiagnostic(Diagnostic.Create(
-                Descriptors.MissingCamelCasePolicy,
-                userContext.Location.ToLocationOrNone(),
-                fullClassName));
-        }
-
-        // Report EOE036 if user context is missing ProblemDetails types
-        if (missingProblemDetails || missingValidationProblemDetails)
-        {
-            spc.ReportDiagnostic(Diagnostic.Create(
-                Descriptors.JsonContextMissingProblemDetails,
-                userContext.Location.ToLocationOrNone(),
-                fullClassName));
-        }
 
         // Emit helper file with missing types as comments using IndentedStringBuilder
         var sb = new IndentedStringBuilder();

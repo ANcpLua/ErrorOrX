@@ -217,16 +217,32 @@ internal static class JsonContextProvider
         // Extract all JsonSerializable types
         var serializableTypes = classSymbol.GetAttributeTypeArguments(WellKnownTypes.JsonSerializableAttribute);
 
-        // Check for PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase
+        // Check for PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase or JsonSerializerDefaults.Web
         var hasCamelCasePolicy = false;
         foreach (var attr in attributes)
         {
             if (attr.AttributeClass?.ToDisplayString() != WellKnownTypes.JsonSourceGenerationOptionsAttribute) continue;
 
+            // [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)] implies CamelCase unless explicitly overridden
+            var usesWebDefaults = false;
+            var hasExplicitNamingPolicy = false;
+            foreach (var ctorArg in attr.ConstructorArguments)
+            {
+                if (ctorArg.Type is INamedTypeSymbol defaultsEnum &&
+                    defaultsEnum.Name == "JsonSerializerDefaults" &&
+                    defaultsEnum.GetMembers("Web").FirstOrDefault() is IFieldSymbol webField &&
+                    webField.ConstantValue?.Equals(ctorArg.Value) == true)
+                {
+                    usesWebDefaults = true;
+                    break;
+                }
+            }
+
             foreach (var namedArg in attr.NamedArguments)
             {
                 if (namedArg.Key != "PropertyNamingPolicy") continue;
 
+                hasExplicitNamingPolicy = true;
                 var enumValue = namedArg.Value.Value;
                 if (namedArg.Value.Type is INamedTypeSymbol enumType &&
                     enumType.GetMembers("CamelCase").FirstOrDefault() is IFieldSymbol camelCaseField &&
@@ -236,6 +252,9 @@ internal static class JsonContextProvider
                     break;
                 }
             }
+
+            if (usesWebDefaults && !hasExplicitNamingPolicy)
+                hasCamelCasePolicy = true;
 
             if (hasCamelCasePolicy) break;
         }

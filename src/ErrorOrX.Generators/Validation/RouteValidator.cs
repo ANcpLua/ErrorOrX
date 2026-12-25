@@ -389,21 +389,78 @@ internal static class RouteValidator
 
         foreach (var ep in endpoints)
         {
-            var normalizedKey = CanonicalizeRoute(ep.HttpMethod, ep.Pattern);
+            var effectivePattern = GetEffectivePattern(in ep);
+            var routeKey = CanonicalizeRoute(ep.HttpMethod, effectivePattern);
+            var versionKeys = GetVersionKeys(ep.Versioning);
 
-            if (routeMap.TryGetValue(normalizedKey, out var existing))
+            EndpointDescriptor? colliding = null;
+            foreach (var versionKey in versionKeys)
+            {
+                var compositeKey = routeKey + "|" + versionKey;
+                if (routeMap.TryGetValue(compositeKey, out var existing))
+                {
+                    colliding ??= existing;
+                }
+                else
+                {
+                    routeMap[compositeKey] = ep;
+                }
+            }
+
+            if (colliding is { } existingEndpoint)
+            {
+                var reportedPattern = ep.RouteGroup.HasRouteGroup ? effectivePattern : ep.Pattern;
                 diagnostics.Add(Diagnostic.Create(
                     Descriptors.DuplicateRoute,
                     ep.HandlerLocation.ToLocationOrNone(),
                     ep.HttpMethod.ToUpperInvariant(),
-                    ep.Pattern,
-                    existing.HandlerContainingTypeFqn.ExtractShortTypeName(),
-                    existing.HandlerMethodName));
-            else
-                routeMap[normalizedKey] = ep;
+                    reportedPattern,
+                    existingEndpoint.HandlerContainingTypeFqn.ExtractShortTypeName(),
+                    existingEndpoint.HandlerMethodName));
+            }
         }
 
         return diagnostics.ToImmutable();
+    }
+
+    private static string GetEffectivePattern(in EndpointDescriptor ep)
+    {
+        if (!ep.RouteGroup.HasRouteGroup || ep.RouteGroup.GroupPath is not { } groupPath)
+            return ep.Pattern;
+
+        var group = groupPath.Trim('/');
+        var relative = GroupAggregator.GetRelativePattern(in ep).Trim('/');
+
+        if (group.Length == 0)
+            return relative.Length == 0 ? "/" : "/" + relative;
+
+        return relative.Length == 0 ? "/" + group : "/" + group + "/" + relative;
+    }
+
+    private static List<string> GetVersionKeys(in VersioningInfo versioning)
+    {
+        if (!versioning.HasVersioning)
+            return ["unversioned"];
+
+        var keys = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (versioning.IsVersionNeutral && seen.Add("neutral"))
+            keys.Add("neutral");
+
+        foreach (var v in versioning.EffectiveVersions.AsImmutableArray())
+        {
+            var minor = v.MinorVersion ?? 0;
+            var status = string.IsNullOrEmpty(v.Status) ? "" : "-" + v.Status;
+            var key = $"v:{v.MajorVersion}.{minor}{status}";
+            if (seen.Add(key))
+                keys.Add(key);
+        }
+
+        if (keys.Count == 0)
+            keys.Add("unversioned");
+
+        return keys;
     }
 
     /// <summary>
@@ -427,10 +484,8 @@ internal static class RouteValidator
 
         foreach (var segment in segments)
         {
-            var cleanSegment = segment.Replace("{{", "").Replace("}}", "");
-
-            var match = s_routeParameterRegex.Match(cleanSegment);
-            if (match.Success)
+            var cleanSegment = segment.Replace("{{", "").Replace("}}", "").ToLowerInvariant();
+            var canonicalSegment = s_routeParameterRegex.Replace(cleanSegment, static match =>
             {
                 var isCatchAll = match.Groups["star"].Success;
                 var constraintsRaw = match.Groups["constraints"].Value;
@@ -450,12 +505,10 @@ internal static class RouteValidator
 
                 var marker = isCatchAll ? "{**}" : "{?}";
                 var constraints = cList.Count > 0 ? ":" + string.Join(":", cList) : "";
-                result.Add(marker + constraints);
-            }
-            else
-            {
-                result.Add(segment.ToLowerInvariant());
-            }
+                return marker + constraints;
+            });
+
+            result.Add(canonicalSegment);
         }
 
         return string.Join("/", result);

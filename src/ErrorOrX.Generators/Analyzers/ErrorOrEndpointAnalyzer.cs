@@ -199,7 +199,11 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
 
         foreach (var attr in method.GetAttributes())
         {
-            if (attr.AttributeClass?.Name is not { } attrName)
+            if (attr.AttributeClass is not { Name: { } attrName } attrClass)
+                continue;
+
+            if (attrClass.TypeKind != TypeKind.Error &&
+                attrClass.ContainingNamespace.GetMetadataName() != "ErrorOr")
                 continue;
 
             string? httpMethod = null;
@@ -222,6 +226,15 @@ public sealed partial class ErrorOrEndpointAnalyzer : DiagnosticAnalyzer
                     break;
                 case "PatchAttribute" or "Patch":
                     httpMethod = WellKnownTypes.HttpMethod.Patch;
+                    break;
+                case "HeadAttribute" or "Head":
+                    httpMethod = WellKnownTypes.HttpMethod.Head;
+                    break;
+                case "OptionsAttribute" or "Options":
+                    httpMethod = WellKnownTypes.HttpMethod.Options;
+                    break;
+                case "TraceAttribute" or "Trace":
+                    httpMethod = WellKnownTypes.HttpMethod.Trace;
                     break;
                 // Generic endpoint attribute - extract HTTP method from first constructor arg
                 case "ErrorOrEndpointAttribute" or "ErrorOrEndpoint":

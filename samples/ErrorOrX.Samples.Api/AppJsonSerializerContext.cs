@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ErrorOrX.Samples.Api;
 
-// JSON options configured via builder: .WithCamelCase().WithIgnoreNulls()
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(Todo))]
 [JsonSerializable(typeof(Todo[]))]
 [JsonSerializable(typeof(List<Todo>))]

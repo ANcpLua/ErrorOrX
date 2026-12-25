@@ -332,10 +332,52 @@ public sealed partial class OpenApiTransformerGenerator
         };
     }
 
-    private static string GetReflectionFullName(ISymbol symbol)
+    private static bool IsAccessibleForTypeof(INamedTypeSymbol symbol)
     {
-        var fqn = ((ITypeSymbol)symbol).GetFullyQualifiedName();
-        return fqn.StartsWithOrdinal("global::") ? fqn.Substring("global::".Length) : fqn;
+        for (var current = symbol; current is not null; current = current.ContainingType)
+        {
+            if (current.IsFileLocal) return false;
+            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal
+                or Accessibility.ProtectedOrInternal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string GetOpenTypeofKey(INamedTypeSymbol symbol)
+    {
+        var chain = new Stack<INamedTypeSymbol>();
+        for (var current = symbol; current is not null; current = current.ContainingType)
+            chain.Push(current);
+
+        var sb = new StringBuilder();
+        if (symbol.ContainingNamespace is { IsGlobalNamespace: false } ns)
+        {
+            sb.Append(ns.ToDisplayString());
+            sb.Append('.');
+        }
+
+        var first = true;
+        while (chain.Count > 0)
+        {
+            if (!first) sb.Append('.');
+            first = false;
+
+            var part = chain.Pop();
+            sb.Append(part.Name);
+            if (part.TypeParameters.Length > 0)
+            {
+                sb.Append('<');
+                if (part.TypeParameters.Length > 1)
+                    sb.Append(',', part.TypeParameters.Length - 1);
+                sb.Append('>');
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static TypeMetadataInfo? ExtractTypeMetadata(
@@ -344,9 +386,10 @@ public sealed partial class OpenApiTransformerGenerator
     {
         if (ctx.Node is not TypeDeclarationSyntax typeDecl) return null;
 
-        // Skip null symbols and compiler-generated types
+        // Skip null symbols, compiler-generated types, file-local types, and inaccessible types (CS0122)
         if (ctx.SemanticModel.GetDeclaredSymbol(typeDecl, ct) is not INamedTypeSymbol symbol ||
-            symbol.IsImplicitlyDeclared)
+            symbol.IsImplicitlyDeclared ||
+            !IsAccessibleForTypeof(symbol))
         {
             return null;
         }
@@ -358,7 +401,9 @@ public sealed partial class OpenApiTransformerGenerator
         var (summary, _) = ParseXmlDoc(xmlDoc);
         if (summary is null) return null;
 
-        var typeKey = GetReflectionFullName(symbol);
+        // Emit open-generic typeof syntax (e.g. "Ns.PagedResult<>") so generic types compile without CS0246
+        // and match runtime `type.GetGenericTypeDefinition()` lookups.
+        var typeKey = GetOpenTypeofKey(symbol);
 
         return new TypeMetadataInfo(typeKey, summary);
     }

@@ -72,13 +72,17 @@ public sealed class ErrorOrValueAccessAnalyzer : DiagnosticAnalyzer
     private static bool IsPatternUse(IOperation reference)
     {
         var current = reference;
-        while (current.Parent is IConversionOperation conversion && conversion.Operand == current)
-            current = conversion;
+        while ((current.Parent is IConversionOperation conversion && conversion.Operand == current) ||
+               (current.Parent is IConditionalAccessOperation conditional && conditional.WhenNotNull == current))
+        {
+            current = current.Parent;
+        }
 
         return current.Parent switch
         {
             IPropertySubpatternOperation subpattern => subpattern.Member == current,
             IIsPatternOperation isPattern => isPattern.Value == current,
+            IIsTypeOperation isType => isType.ValueOperand == current,
             ISwitchExpressionOperation switchExpression => switchExpression.Value == current,
             ISwitchOperation switchStatement => switchStatement.Value == current,
             _ => false

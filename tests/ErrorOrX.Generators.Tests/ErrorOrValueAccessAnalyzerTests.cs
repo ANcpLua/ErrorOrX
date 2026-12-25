@@ -56,6 +56,9 @@ public class ErrorOrValueAccessAnalyzerTests
                                       public static int IsPatternOnValue(ErrorOr<int> result) =>
                                           result.Value is Success<int> success ? success.Value : 0;
 
+                                      public static bool ConditionalIsPatternOnValue(ErrorOr<int>? result) =>
+                                          result?.Value is Success<int>;
+
                                       public static string SwitchOnValue(ErrorOr<int> result) => result.Value switch
                                       {
                                           Success<int> => "success",

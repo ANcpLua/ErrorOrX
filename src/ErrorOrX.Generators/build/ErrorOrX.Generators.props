@@ -3,7 +3,7 @@
         <!-- Disabled by default: Roslyn generators cannot see other generators' output,
              so the STJ source generator won't process our generated JsonSerializerContext.
              For AOT, create your own JsonSerializerContext and register it via
-             builder.Services.AddErrorOrEndpoints(o => o.UseJsonContext<YourContext>()); -->
+             builder.Services.AddErrorOrEndpoints().UseJsonContext<YourContext>(); -->
         <ErrorOrGenerateJsonContext Condition="'$(ErrorOrGenerateJsonContext)' == ''">false</ErrorOrGenerateJsonContext>
     </PropertyGroup>
 

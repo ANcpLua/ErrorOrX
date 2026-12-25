@@ -236,6 +236,60 @@ public sealed class OpenApiTransformerEmissionTests
         await VerifyTransformersAsync(FormSource);
     }
 
+    [Fact]
+    public async Task Generic_And_Private_Or_FileLocal_Types_Compile_Cleanly()
+    {
+        const string EdgeCaseSource = """
+                                      using ErrorOr;
+
+                                      namespace ErrorOr
+                                      {
+                                          [System.AttributeUsage(System.AttributeTargets.Method)]
+                                          public sealed class GetAttribute : System.Attribute
+                                          {
+                                              public GetAttribute(string pattern) => Pattern = pattern;
+                                              public string Pattern { get; }
+                                          }
+                                      }
+
+                                      namespace OpenApiProbe
+                                      {
+                                          /// <summary>A paged container.</summary>
+                                          /// <typeparam name="T">The item type.</typeparam>
+                                          public sealed record PagedResult<T>(T[] Items);
+
+                                          /// <summary>File-scoped helper response.</summary>
+                                          file sealed record FileLocalDto(string Value);
+
+                                          public static class EdgeApi
+                                          {
+                                              /// <summary>Private nested helper.</summary>
+                                              private sealed record PrivateNestedDto(string Secret);
+
+                                              [Get("/paged")]
+                                              public static ErrorOr<PagedResult<string>> GetPaged() => new PagedResult<string>([]);
+
+                                              [Get("/private")]
+                                              private static ErrorOr<PrivateNestedDto> GetPrivate() => new PrivateNestedDto("x");
+
+                                              [Get("/file")]
+                                              private static ErrorOr<FileLocalDto> GetFileLocal() => new FileLocalDto("y");
+                                          }
+                                      }
+                                      """;
+
+        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithOpenApi);
+        using var result = await Test<OpenApiTransformerGenerator>.Run(EdgeCaseSource, TestContext.Current.CancellationToken);
+
+        result.Produces(TransformersHintName).Compiles();
+        result.File(TransformersHintName, static content =>
+        {
+            content.Should().Contain("typeof(global::OpenApiProbe.PagedResult<>)");
+            content.Should().NotContain("PrivateNestedDto");
+            content.Should().NotContain("FileLocalDto");
+        });
+    }
+
     private static async Task VerifyTransformersAsync(string source)
     {
         using var scope = TestConfiguration.WithAdditionalReferences(

@@ -68,6 +68,30 @@ namespace ErrorOr.Generated
             return new CompositeEndpointConventionBuilder(__endpointBuilders);
         }
 
+        /// <summary>
+        /// Registers ErrorOr endpoint services and returns a builder for configuration.
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        /// <returns>A builder for further configuration.</returns>
+        /// <remarks>
+        /// This follows ASP.NET Core's builder pattern (like AddRazorComponents())
+        /// enabling fluent extension method chaining without callback nesting.
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// builder.Services.AddErrorOrEndpoints()
+        ///     .UseJsonContext&lt;AppJsonSerializerContext&gt;()
+        ///     .WithCamelCase()
+        ///     .WithIgnoreNulls();
+        /// </code>
+        /// </example>
+        public static IErrorOrEndpointsBuilder AddErrorOrEndpoints(this IServiceCollection services)
+        {
+            // Register marker service for validation in MapErrorOrEndpoints()
+            services.AddSingleton<ErrorOrEndpointsMarkerService>();
+            return new ErrorOrEndpointsBuilder(services);
+        }
+
         private static Task Invoke_Ep0(HttpContext ctx)
         {
             var result = global::HealthApi.Ping();

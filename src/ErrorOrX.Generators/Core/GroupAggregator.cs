@@ -93,12 +93,15 @@ internal static class GroupAggregator
     {
         if (!ep.RouteGroup.HasRouteGroup || ep.RouteGroup.GroupPath is not { } groupPath) return ep.Pattern;
 
-        // Normalize paths for comparison (remove leading slashes)
-        var normalizedGroup = groupPath.TrimStart('/');
+        // Normalize paths for comparison (strip leading/trailing slashes on group)
+        var normalizedGroup = groupPath.Trim('/');
         var normalizedPattern = ep.Pattern.TrimStart('/');
 
-        // If pattern starts with group path, return the relative portion
-        if (normalizedPattern.StartsWithIgnoreCase(normalizedGroup))
+        // Require a segment boundary so "/api/v1/todo" does not strip from "/api/v1/todos/{id}".
+        if (normalizedGroup.Length > 0 &&
+            normalizedPattern.StartsWithIgnoreCase(normalizedGroup) &&
+            (normalizedPattern.Length == normalizedGroup.Length ||
+             normalizedPattern[normalizedGroup.Length] == '/'))
         {
             var relative = normalizedPattern[normalizedGroup.Length..].TrimStart('/');
             return string.IsNullOrEmpty(relative) ? "/" : "/" + relative;

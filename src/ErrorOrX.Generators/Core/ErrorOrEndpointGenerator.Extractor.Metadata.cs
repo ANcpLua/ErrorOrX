@@ -266,24 +266,31 @@ public sealed partial class ErrorOrEndpointGenerator
                 Value.Value: true
             });
 
-        switch (args)
+        return args switch
         {
             // ApiVersion(string version) - most common
-            case [{ Value: string versionString }]:
-                return ParseVersionString(versionString, isDeprecated);
+            [{ Value: string versionString }] => ParseVersionString(versionString, isDeprecated),
             // ApiVersion(int majorVersion, int minorVersion)
-            case [{ Value: int major }, { Value: int minor }]:
-                return new ApiVersionInfo(major, minor, Status: null, isDeprecated);
-            // ApiVersion(double version) - e.g., 1.0
-            case [{ Value: double doubleVersion }]:
-            {
-                var majorPart = (int)doubleVersion;
-                var minorPart = (int)((doubleVersion - majorPart) * 10);
-                return new ApiVersionInfo(majorPart, minorPart > 0 ? minorPart : null, Status: null, isDeprecated);
-            }
-            default:
-                return null;
-        }
+            [{ Value: int major }, { Value: int minor }] => new ApiVersionInfo(major, minor, Status: null, isDeprecated),
+            // ApiVersion(double version) or ApiVersion(double version, string? status = null)
+            [{ Value: double doubleVersion }] => ParseDoubleVersion(doubleVersion, status: null, isDeprecated),
+            [{ Value: double doubleVersion }, { Value: var statusObj }] when statusObj is null or string =>
+                ParseDoubleVersion(doubleVersion, statusObj as string, isDeprecated),
+            _ => null
+        };
+    }
+
+    private static ApiVersionInfo? ParseDoubleVersion(double doubleVersion, string? status, bool isDeprecated)
+    {
+        if (ParseVersionString(doubleVersion.ToString("G", CultureInfo.InvariantCulture), isDeprecated) is not
+            { } parsed)
+            return null;
+
+        return parsed with
+        {
+            MinorVersion = parsed.MinorVersion ?? 0,
+            Status = string.IsNullOrWhiteSpace(status) ? parsed.Status : status
+        };
     }
 
     /// <summary>

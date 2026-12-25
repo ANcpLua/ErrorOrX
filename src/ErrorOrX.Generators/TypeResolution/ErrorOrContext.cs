@@ -277,10 +277,13 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
             {
                 if (!HasValidationAttribute(param)) continue;
 
-                foreach (var member in namedType.GetMembers(param.Name))
+                foreach (var member in namedType.GetMembers())
                 {
-                    if (member is IPropertySymbol)
+                    if (member is IPropertySymbol &&
+                        string.Equals(member.Name, param.Name, StringComparison.OrdinalIgnoreCase))
+                    {
                         return true;
+                    }
                 }
             }
         }
@@ -294,7 +297,7 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
         {
             foreach (var param in ctor.Parameters)
             {
-                if (string.Equals(param.Name, propertyName, StringComparison.Ordinal))
+                if (string.Equals(param.Name, propertyName, StringComparison.OrdinalIgnoreCase))
                     return param;
             }
         }
@@ -304,14 +307,21 @@ internal sealed class ErrorOrContext : IEquatable<ErrorOrContext>
 
     private static bool MatchesMetadataName(ITypeSymbol typeSymbol, string metadataName)
     {
+        var fullMetadataName = GetFullMetadataName(typeSymbol);
+        if (fullMetadataName == metadataName)
+            return true;
+
+        // Only allow short-name fallback for unresolved error symbols in incomplete compilations;
+        // never match resolved user/library types in another namespace by short name alone.
+        if (typeSymbol.TypeKind != TypeKind.Error)
+            return false;
+
         var lastDot = metadataName.LastIndexOf('.');
         var shortName = lastDot >= 0 ? metadataName[(lastDot + 1)..] : metadataName;
         var shortNameWithoutAttribute =
             shortName.EndsWithOrdinal("Attribute") ? shortName[..^"Attribute".Length] : shortName;
-        var fullMetadataName = GetFullMetadataName(typeSymbol);
 
-        return fullMetadataName == metadataName ||
-               typeSymbol.MetadataName == shortName ||
+        return typeSymbol.MetadataName == shortName ||
                typeSymbol.MetadataName == shortNameWithoutAttribute ||
                typeSymbol.Name == shortName ||
                typeSymbol.Name == shortNameWithoutAttribute;
