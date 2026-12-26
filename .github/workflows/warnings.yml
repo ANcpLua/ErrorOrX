@@ -38,7 +38,9 @@ jobs:
             echo "FP0901 suppression found in src/" >&2
             exit 1
           fi
-          dotnet build src/ErrorOrX/ErrorOrX.csproj src/ErrorOrX.Analyzers/ErrorOrX.Analyzers.csproj src/ErrorOrX.Generators/ErrorOrX.Generators.csproj -c Release --no-restore
+          dotnet build src/ErrorOrX.Analyzers/ErrorOrX.Analyzers.csproj -c Release --no-restore
+          dotnet build src/ErrorOrX/ErrorOrX.csproj -c Release --no-restore
+          dotnet build src/ErrorOrX.Generators/ErrorOrX.Generators.csproj -c Release --no-restore
           dotnet tool run ref effects src/ErrorOrX/bin/Release/net11.0/ErrorOrX.dll --pure
           dotnet tool run ref effects src/ErrorOrX.Analyzers/bin/Release/netstandard2.0/ErrorOrX.Analyzers.dll --pure \
             --type 'ErrorOr.Analyzers.UnionDescriptors'
