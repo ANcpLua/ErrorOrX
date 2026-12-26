@@ -36,7 +36,7 @@
         <!-- renovate: datasource=nuget depName=ErrorProne.NET.Structs -->
         <ErrorProneNETStructsVersion>0.6.1-beta.1</ErrorProneNETStructsVersion>
         <!-- renovate: datasource=nuget depName=Roslynator.Analyzers -->
-        <RoslynatorAnalyzersVersion>5.1.0</RoslynatorAnalyzersVersion>
+        <RoslynatorAnalyzersVersion>5.1.1</RoslynatorAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Fprog.Analyzers -->
         <ANcpLuaFprogAnalyzersVersion>0.22.0</ANcpLuaFprogAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=JonSkeet.RoslynAnalyzers -->
