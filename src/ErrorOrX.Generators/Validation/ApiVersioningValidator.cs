@@ -50,17 +50,21 @@ internal static class ApiVersioningValidator
         var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
 
         // EOE029: Package not referenced but versioning attributes used
-        if (!hasApiVersioningSupport && method is not null)
-            ValidatePackageReferenced(methodName, method, location, diagnostics);
+        if (!hasApiVersioningSupport && method is not null &&
+            ValidatePackageReferenced(methodName, method, location) is { } packageDiagnostic)
+        {
+            diagnostics.Add(packageDiagnostic);
+        }
 
         // EOE027: Version-neutral with mappings
-        ValidateVersionNeutralWithMappings(methodName, in versioning, location, diagnostics);
+        if (ValidateVersionNeutralWithMappings(methodName, in versioning, location) is { } neutralDiagnostic)
+            diagnostics.Add(neutralDiagnostic);
 
         // EOE031: Invalid version format (check raw strings)
-        ValidateVersionFormats(rawClassVersions, rawMethodVersions, location, diagnostics);
+        diagnostics.AddRange(ValidateVersionFormats(rawClassVersions, rawMethodVersions, location));
 
         // EOE028: Mapped version not declared
-        ValidateMappedVersionsDeclared(methodName, in versioning, location, diagnostics);
+        diagnostics.AddRange(ValidateMappedVersionsDeclared(methodName, in versioning, location));
 
         // Note: EOE030 is handled in EmitMappingsAndRunAnalysis because it requires cross-file analysis
 
@@ -71,37 +75,32 @@ internal static class ApiVersioningValidator
     ///     EOE027: Endpoint has [ApiVersionNeutral] but also [MapToApiVersion].
     ///     These are mutually exclusive - neutral means "applies to all versions".
     /// </summary>
-    private static void ValidateVersionNeutralWithMappings(
+    private static DiagnosticInfo? ValidateVersionNeutralWithMappings(
         string methodName,
         in VersioningInfo versioning,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
-        if (versioning is { IsVersionNeutral: true, MappedVersions.IsDefaultOrEmpty: false })
-        {
-            diagnostics.Add(DiagnosticInfo.Create(
-                Descriptors.VersionNeutralWithMappings,
-                location,
-                methodName));
-        }
+        return versioning is { IsVersionNeutral: true, MappedVersions.IsDefaultOrEmpty: false }
+            ? DiagnosticInfo.Create(Descriptors.VersionNeutralWithMappings, location, methodName)
+            : null;
     }
 
     /// <summary>
     ///     EOE028: Endpoint maps to a version not declared in [ApiVersion] on the class.
     /// </summary>
-    private static void ValidateMappedVersionsDeclared(
+    private static ImmutableArray<DiagnosticInfo> ValidateMappedVersionsDeclared(
         string methodName,
         in VersioningInfo versioning,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
-        if (versioning.MappedVersions.IsDefaultOrEmpty || versioning.SupportedVersions.IsDefaultOrEmpty) return;
+        if (versioning.MappedVersions.IsDefaultOrEmpty || versioning.SupportedVersions.IsDefaultOrEmpty)
+            return ImmutableArray<DiagnosticInfo>.Empty;
 
         // Build set of declared versions for fast lookup
         var declaredVersions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var v in versioning.SupportedVersions.AsImmutableArray()) declaredVersions.Add(FormatVersion(v));
 
-        // Check each mapped version
+        var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
         foreach (var mapped in versioning.MappedVersions.AsImmutableArray())
         {
             var mappedStr = FormatVersion(mapped);
@@ -114,6 +113,8 @@ internal static class ApiVersioningValidator
                     mappedStr));
             }
         }
+
+        return diagnostics.ToImmutable();
     }
 
     /// <summary>
@@ -121,41 +122,25 @@ internal static class ApiVersioningValidator
     ///     Valid: "1", "1.0", "2.0-beta", "1.0-preview.1"
     ///     Invalid: "v1", "v2.0", "1.0.0" (semver), "version1"
     /// </summary>
-    private static void ValidateVersionFormats(
+    private static ImmutableArray<DiagnosticInfo> ValidateVersionFormats(
         ImmutableArray<string> rawClassVersions,
         ImmutableArray<string> rawMethodVersions,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
         var reported = new HashSet<string>(StringComparer.Ordinal);
+        var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
 
-        if (!rawClassVersions.IsDefaultOrEmpty)
+        foreach (var rawVersions in new[] { rawClassVersions, rawMethodVersions })
         {
-            foreach (var version in rawClassVersions)
+            if (rawVersions.IsDefaultOrEmpty) continue;
+            foreach (var version in rawVersions)
             {
                 if (!IsValidVersionFormat(version) && reported.Add(version))
-                {
-                    diagnostics.Add(DiagnosticInfo.Create(
-                        Descriptors.InvalidApiVersionFormat,
-                        location,
-                        version));
-                }
+                    diagnostics.Add(DiagnosticInfo.Create(Descriptors.InvalidApiVersionFormat, location, version));
             }
         }
 
-        if (!rawMethodVersions.IsDefaultOrEmpty)
-        {
-            foreach (var version in rawMethodVersions)
-            {
-                if (!IsValidVersionFormat(version) && reported.Add(version))
-                {
-                    diagnostics.Add(DiagnosticInfo.Create(
-                        Descriptors.InvalidApiVersionFormat,
-                        location,
-                        version));
-                }
-            }
-        }
+        return diagnostics.ToImmutable();
     }
 
     /// <summary>
@@ -204,21 +189,16 @@ internal static class ApiVersioningValidator
     ///     EOE029: Detects versioning attribute usage when the Asp.Versioning package is not referenced.
     ///     Checks for attribute names by string matching since types can't be resolved without the package.
     /// </summary>
-    private static void ValidatePackageReferenced(
+    private static DiagnosticInfo? ValidatePackageReferenced(
         string methodName,
         ISymbol method,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
         // Check method and containing type for versioning attributes by name
-        if (HasVersioningAttributeByName(method) ||
-            (method.ContainingType is { } containingType && HasVersioningAttributeByName(containingType)))
-        {
-            diagnostics.Add(DiagnosticInfo.Create(
-                Descriptors.ApiVersioningPackageNotReferenced,
-                location,
-                methodName));
-        }
+        return HasVersioningAttributeByName(method) ||
+               (method.ContainingType is { } containingType && HasVersioningAttributeByName(containingType))
+            ? DiagnosticInfo.Create(Descriptors.ApiVersioningPackageNotReferenced, location, methodName)
+            : null;
     }
 
     /// <summary>

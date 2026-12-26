@@ -214,14 +214,19 @@ internal static class RouteValidator
         ImmutableArray<RouteMethodParameterInfo> methodParams,
         IMethodSymbol method)
     {
-        var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
         var location = method.Locations.FirstOrDefault() ?? Location.None;
 
-        // Pass diagnostics to detect duplicate route parameter bindings (EOE032)
-        var methodParamsByRouteName = BuildRouteParameterLookup(methodParams, diagnostics, location, requireTypeFqn: true);
+        // Detect duplicate route parameter bindings (EOE032) while building the lookup.
+        var (methodParamsByRouteName, duplicateDiagnostics) =
+            BuildRouteParameterLookupCore(methodParams, location, requireTypeFqn: true);
+        var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>(duplicateDiagnostics.Length);
+        diagnostics.AddRange(duplicateDiagnostics);
 
         foreach (var rp in routeParams)
-            ValidateRouteConstraint(rp, methodParamsByRouteName, location, diagnostics);
+        {
+            if (ValidateRouteConstraint(rp, methodParamsByRouteName, location) is { } diagnostic)
+                diagnostics.Add(diagnostic);
+        }
 
         return diagnostics.ToImmutable();
     }
@@ -236,25 +241,21 @@ internal static class RouteValidator
         ImmutableArray<RouteMethodParameterInfo> methodParams,
         bool requireTypeFqn = false)
     {
-        return BuildRouteParameterLookup(methodParams, diagnostics: null, Location.None, requireTypeFqn);
+        return BuildRouteParameterLookupCore(methodParams, diagnosticLocation: null, requireTypeFqn).Lookup;
     }
 
     /// <summary>
     ///     Builds a lookup dictionary of method parameters keyed by their bound route name.
-    ///     Reports EOE032 diagnostic when duplicate route parameter names are detected.
+    ///     Returns EOE032 diagnostics when duplicate route parameter names are detected and a location is provided.
     /// </summary>
-    /// <param name="methodParams">The method parameters to index.</param>
-    /// <param name="diagnostics">Optional builder to collect diagnostics for duplicates.</param>
-    /// <param name="location">Location for diagnostic reporting.</param>
-    /// <param name="requireTypeFqn">If true, only include parameters with non-null TypeFqn.</param>
-    /// <returns>Dictionary keyed by route name (case-insensitive).</returns>
-    private static Dictionary<string, RouteMethodParameterInfo> BuildRouteParameterLookup(
-        ImmutableArray<RouteMethodParameterInfo> methodParams,
-        ImmutableArray<DiagnosticInfo>.Builder? diagnostics,
-        Location location,
-        bool requireTypeFqn = false)
+    private static (Dictionary<string, RouteMethodParameterInfo> Lookup, ImmutableArray<DiagnosticInfo> Diagnostics)
+        BuildRouteParameterLookupCore(
+            ImmutableArray<RouteMethodParameterInfo> methodParams,
+            Location? diagnosticLocation,
+            bool requireTypeFqn)
     {
         var lookup = new Dictionary<string, RouteMethodParameterInfo>(StringComparer.OrdinalIgnoreCase);
+        ImmutableArray<DiagnosticInfo>.Builder? diagnostics = null;
 
         foreach (var param in methodParams)
         {
@@ -264,57 +265,57 @@ internal static class RouteValidator
 
             // First parameter wins for deterministic behavior
             if (lookup.TryGetValue(routeName, out var existingParam))
-                // Report EOE032 for duplicate route parameter binding
-                diagnostics?.Add(DiagnosticInfo.Create(
-                    Descriptors.DuplicateRouteParameterBinding,
-                    location,
-                    routeName,
-                    existingParam.Name,
-                    param.Name));
+            {
+                if (diagnosticLocation is not null)
+                {
+                    diagnostics ??= ImmutableArray.CreateBuilder<DiagnosticInfo>();
+                    diagnostics.Add(DiagnosticInfo.Create(
+                        Descriptors.DuplicateRouteParameterBinding,
+                        diagnosticLocation,
+                        routeName,
+                        existingParam.Name,
+                        param.Name));
+                }
+            }
             else
+            {
                 lookup[routeName] = param;
+            }
         }
 
-        return lookup;
+        return (lookup, diagnostics?.ToImmutable() ?? ImmutableArray<DiagnosticInfo>.Empty);
     }
 
-    private static void ValidateRouteConstraint(
+    private static DiagnosticInfo? ValidateRouteConstraint(
         RouteParameterInfo routeParam,
         IReadOnlyDictionary<string, RouteMethodParameterInfo> methodParamsByRouteName,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
         if (!TryGetConstraintContext(routeParam, methodParamsByRouteName, out var methodParam, out var typeFqn,
                 out var constraint))
         {
-            return;
+            return null;
         }
 
-        if (s_formatOnlyConstraints.Contains(constraint)) return;
+        if (s_formatOnlyConstraints.Contains(constraint)) return null;
 
         if (routeParam.IsCatchAll)
-        {
-            AddCatchAllMismatch(routeParam, methodParam, typeFqn, location, diagnostics);
-            return;
-        }
+            return CreateCatchAllMismatch(routeParam, methodParam, typeFqn, location);
 
-        if (!s_constraintToTypes.TryGetValue(constraint,
-                out var expectedTypes))
-        {
-            return; // Unknown constraint - skip validation (could be custom)
-        }
+        if (!s_constraintToTypes.TryGetValue(constraint, out var expectedTypes))
+            return null; // Unknown constraint - skip validation (could be custom)
 
         var actualTypeFqn = typeFqn.UnwrapNullable(routeParam.IsOptional || methodParam.IsNullable);
-        if (MatchesExpectedType(actualTypeFqn, expectedTypes)) return;
+        if (MatchesExpectedType(actualTypeFqn, expectedTypes)) return null;
 
-        diagnostics.Add(DiagnosticInfo.Create(
+        return DiagnosticInfo.Create(
             Descriptors.RouteConstraintTypeMismatch,
             location,
             routeParam.Name,
             constraint,
             expectedTypes[0],
             methodParam.Name,
-            typeFqn.NormalizeTypeName()));
+            typeFqn.NormalizeTypeName());
     }
 
     private static bool TryGetConstraintContext(
@@ -340,23 +341,22 @@ internal static class RouteValidator
         return true;
     }
 
-    private static void AddCatchAllMismatch(
+    private static DiagnosticInfo? CreateCatchAllMismatch(
         RouteParameterInfo routeParam,
         RouteMethodParameterInfo methodParam,
         string typeFqn,
-        Location location,
-        ImmutableArray<DiagnosticInfo>.Builder diagnostics)
+        Location location)
     {
-        if (typeFqn.IsStringType()) return;
+        if (typeFqn.IsStringType()) return null;
 
-        diagnostics.Add(DiagnosticInfo.Create(
+        return DiagnosticInfo.Create(
             Descriptors.RouteConstraintTypeMismatch,
             location,
             routeParam.Name,
             "*",
             "string",
             methodParam.Name,
-            typeFqn.NormalizeTypeName()));
+            typeFqn.NormalizeTypeName());
     }
 
     private static bool MatchesExpectedType(string actualTypeFqn, IEnumerable<string> expectedTypes)

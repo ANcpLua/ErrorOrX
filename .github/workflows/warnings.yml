@@ -31,3 +31,56 @@ jobs:
 
       - name: Warnings
         run: dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug
+
+      - name: Purity
+        run: |
+          if grep -rn --include='*.cs' '"FP0901' src/; then
+            echo "FP0901 suppression found in src/" >&2
+            exit 1
+          fi
+          dotnet build src/ErrorOrX/ErrorOrX.csproj src/ErrorOrX.Analyzers/ErrorOrX.Analyzers.csproj src/ErrorOrX.Generators/ErrorOrX.Generators.csproj -c Release --no-restore
+          dotnet tool run ref effects src/ErrorOrX/bin/Release/net11.0/ErrorOrX.dll --pure
+          dotnet tool run ref effects src/ErrorOrX.Analyzers/bin/Release/netstandard2.0/ErrorOrX.Analyzers.dll --pure \
+            --type 'ErrorOr.Analyzers.UnionDescriptors'
+          dotnet tool run ref effects src/ErrorOrX.Generators/bin/Release/netstandard2.0/ErrorOrX.Generators.dll --pure \
+            --type 'ErrorOr.Analyzers.Descriptors' \
+            --type 'ErrorOr.Generators.ApiVersionInfo' \
+            --type 'ErrorOr.Generators.ApiVersioningValidator' \
+            --type 'ErrorOr.Generators.CustomErrorInfo' \
+            --type 'ErrorOr.Generators.DeprecationInfo' \
+            --type 'ErrorOr.Generators.EndpointDescriptor' \
+            --type 'ErrorOr.Generators.EndpointNameHelper' \
+            --type 'ErrorOr.Generators.EndpointParameter' \
+            --type 'ErrorOr.Generators.ErrorInferenceInfo' \
+            --type 'ErrorOr.Generators.ErrorMapping' \
+            --type 'ErrorOr.Generators.ErrorOrContext' \
+            --type 'ErrorOr.Generators.ErrorOrReturnTypeInfo' \
+            --type 'ErrorOr.Generators.GroupAggregator*' \
+            --type 'ErrorOr.Generators.HttpVerbExtensions' \
+            --type 'ErrorOr.Generators.IncrementalProviderExtensions' \
+            --type 'ErrorOr.Generators.JsonContextInfo' \
+            --type 'ErrorOr.Generators.JsonContextProvider' \
+            --type 'ErrorOr.Generators.LocationInfoExtensions' \
+            --type 'ErrorOr.Generators.MiddlewareInfo' \
+            --type 'ErrorOr.Generators.NamingValidator' \
+            --type 'ErrorOr.Generators.OpenApiEndpointInfo' \
+            --type 'ErrorOr.Generators.OpenApiParameterInfo' \
+            --type 'ErrorOr.Generators.ParameterBindingResult' \
+            --type 'ErrorOr.Generators.ParameterMeta' \
+            --type 'ErrorOr.Generators.ParameterSourceExtensions' \
+            --type 'ErrorOr.Generators.ProducesErrorInfo' \
+            --type 'ErrorOr.Generators.ResultsUnionTypeBuilder' \
+            --type 'ErrorOr.Generators.RouteBindingAnalysis' \
+            --type 'ErrorOr.Generators.RouteBindingHelper' \
+            --type 'ErrorOr.Generators.RouteGroupInfo' \
+            --type 'ErrorOr.Generators.RouteMethodParameterInfo' \
+            --type 'ErrorOr.Generators.RouteParameterInfo' \
+            --type 'ErrorOr.Generators.RouteValidator' \
+            --type 'ErrorOr.Generators.SseInfo' \
+            --type 'ErrorOr.Generators.SuccessResponseInfo' \
+            --type 'ErrorOr.Generators.TypeMetadataInfo' \
+            --type 'ErrorOr.Generators.UnionTypeResult' \
+            --type 'ErrorOr.Generators.ValidatablePropertyDescriptor' \
+            --type 'ErrorOr.Generators.ValidatableTypeDescriptor' \
+            --type 'ErrorOr.Generators.VersioningInfo' \
+            --type 'ErrorOr.Generators.WellKnownTypes*'

@@ -312,6 +312,7 @@ on purpose, so `.editorconfig` switches FP0404 off for that file alone.
 `Error`, `ErrorType` and the result markers (`Success`, `Created`, `Updated`, `Deleted`, `Result`) carry
 `[Fprog.FunctionalCore]`, so a finding of the functional rules (pure, immutable, total) in them fails the build;
 `FunctionalCoreTests` pins that list, because removing a mark takes a type out of the checks without a diagnostic.
+`warnings.yml` also runs `ref effects --pure` on `ErrorOrX.dll` (100% pure), `ErrorOr.Analyzers.UnionDescriptors`, and the pure core models/validators/resolvers of `ErrorOrX.Generators.dll`, and rejects any `"FP0901` suppression under `src/`.
 `ErrorOr<T>`, `Success<T>` and `Failure` are outside the core: the empty union and invalid arguments throw
 (FP0301), the async members return tasks (FP0802), the void members and `Deconstruct` return nothing (FP0101).
 Marking the union core produced 532 findings with Fprog 0.16.0 (measured 2026-12-07).

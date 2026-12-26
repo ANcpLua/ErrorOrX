@@ -39,32 +39,39 @@ internal static class RouteBindingHelper
             return new EquatableArray<RouteMethodParameterInfo>(ImmutableArray<RouteMethodParameterInfo>.Empty);
 
         var builder = ImmutableArray.CreateBuilder<RouteMethodParameterInfo>();
-        foreach (var parameter in parameters)
-            CollectRouteMethodParameters(in parameter, builder);
+        var stack = new Stack<EndpointParameter>(parameters.Length);
+        for (var i = parameters.Length - 1; i >= 0; i--)
+            stack.Push(parameters[i]);
 
-        return new EquatableArray<RouteMethodParameterInfo>(builder.ToImmutable());
-    }
-
-    private static void CollectRouteMethodParameters(
-        in EndpointParameter parameter,
-        ImmutableArray<RouteMethodParameterInfo>.Builder builder)
-    {
-        if (parameter.Source == ParameterSource.Route)
+        while (stack.Count > 0)
         {
-            builder.Add(new RouteMethodParameterInfo(
-                parameter.Name,
-                parameter.KeyName ?? parameter.Name,
-                parameter.TypeFqn,
-                parameter.IsNullable));
+            var parameter = stack.Pop();
+            if (parameter.Source == ParameterSource.Route)
+            {
+                builder.Add(new RouteMethodParameterInfo(
+                    parameter.Name,
+                    parameter.KeyName ?? parameter.Name,
+                    parameter.TypeFqn,
+                    parameter.IsNullable));
+            }
+
+            // [AsParameters] init-bound properties can also carry route bindings ([FromRoute] on a property).
+            // Push InitProperties before Children so Children are popped and visited first (pre-order).
+            if (!parameter.InitProperties.IsDefaultOrEmpty)
+            {
+                var initProperties = parameter.InitProperties.AsImmutableArray();
+                for (var i = initProperties.Length - 1; i >= 0; i--)
+                    stack.Push(initProperties[i]);
+            }
+
+            if (!parameter.Children.IsDefaultOrEmpty)
+            {
+                var children = parameter.Children.AsImmutableArray();
+                for (var i = children.Length - 1; i >= 0; i--)
+                    stack.Push(children[i]);
+            }
         }
 
-        if (!parameter.Children.IsDefaultOrEmpty)
-            foreach (var child in parameter.Children.AsImmutableArray())
-                CollectRouteMethodParameters(in child, builder);
-
-        // [AsParameters] init-bound properties can also carry route bindings ([FromRoute] on a property).
-        if (!parameter.InitProperties.IsDefaultOrEmpty)
-            foreach (var prop in parameter.InitProperties.AsImmutableArray())
-                CollectRouteMethodParameters(in prop, builder);
+        return new EquatableArray<RouteMethodParameterInfo>(builder.ToImmutable());
     }
 }

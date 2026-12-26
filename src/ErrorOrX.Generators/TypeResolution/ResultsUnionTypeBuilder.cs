@@ -93,16 +93,31 @@ HasBody: true,
         var hasValidationError = hasParameterValidation || errorTypeNamesArray.Contains(ErrorMapping.Validation);
 
         // 1 & 2. Success and Binding outcomes (always present)
-        AddSuccessAndBindingOutcomes(successTypeFqn, successKind, isAcceptedResponse, hasBodyBinding,
-            hasValidationError, unionEntries, includedStatuses);
+        foreach (var entry in GetSuccessAndBindingOutcomes(
+                     successTypeFqn, successKind, isAcceptedResponse, hasBodyBinding, hasValidationError))
+        {
+            if (includedStatuses.Add(entry.Status))
+                unionEntries.Add(entry);
+        }
 
         // 3. Built-in ErrorTypes (mapped to static BCL types)
-        var hasCustom = AddInferredErrorOutcomes(errorTypeNamesArray, unionEntries, includedStatuses) ||
+        var (inferredEntries, hasUnknown) = GetInferredErrorOutcomes(errorTypeNamesArray);
+        foreach (var entry in inferredEntries)
+        {
+            if (includedStatuses.Add(entry.Status))
+                unionEntries.Add(entry);
+        }
+
+        var hasCustom = hasUnknown ||
                         !inferredCustomErrors.IsDefaultOrEmpty ||
                         !declaredProducesErrors.IsDefaultOrEmpty;
 
         // 4. Middleware-induced status codes (401/403 for auth, 429 for rate limiting)
-        AddMiddlewareOutcomes(in middleware, unionEntries, includedStatuses);
+        foreach (var entry in GetMiddlewareOutcomes(in middleware))
+        {
+            if (includedStatuses.Add(entry.Status))
+                unionEntries.Add(entry);
+        }
 
         // 5. Decision: use union only when outcomes ≤ MaxArity AND no dynamic/unknown outcomes
         var canUseUnion = unionEntries.Count >= 2 && unionEntries.Count <= MaxArity && !hasCustom;
@@ -131,82 +146,65 @@ CanUseUnion: true,
     }
 
     /// <summary>
-    ///     Adds status codes induced by middleware attributes to the union.
+    ///     Returns status codes induced by middleware attributes.
     /// </summary>
-    private static void AddMiddlewareOutcomes(
-        in MiddlewareInfo middleware,
-        List<(int Status, string TypeFqn)> unionEntries,
-        HashSet<int> includedStatuses)
+    private static List<(int Status, string TypeFqn)> GetMiddlewareOutcomes(in MiddlewareInfo middleware)
     {
+        var outcomes = new List<(int Status, string TypeFqn)>(3);
+
         // [Authorize] adds 401 Unauthorized and 403 Forbidden
         if (middleware is { RequiresAuthorization: true, AllowAnonymous: false })
         {
-            if (!includedStatuses.Contains(401))
-            {
-                unionEntries.Add((401, WellKnownTypes.Fqn.HttpResults.UnauthorizedHttpResult));
-                includedStatuses.Add(401);
-            }
-
-            if (!includedStatuses.Contains(403))
-            {
-                unionEntries.Add((403, WellKnownTypes.Fqn.HttpResults.ForbidHttpResult));
-                includedStatuses.Add(403);
-            }
+            outcomes.Add((401, WellKnownTypes.Fqn.HttpResults.UnauthorizedHttpResult));
+            outcomes.Add((403, WellKnownTypes.Fqn.HttpResults.ForbidHttpResult));
         }
 
         // [EnableRateLimiting] adds 429 Too Many Requests
         if (middleware is { EnableRateLimiting: true, DisableRateLimiting: false })
         {
-            if (!includedStatuses.Contains(429))
-            {
-                // StatusCodeHttpResult is used for 429 since there's no typed TooManyRequestsHttpResult
-                unionEntries.Add((429, WellKnownTypes.Fqn.HttpResults.StatusCodeHttpResult));
-                includedStatuses.Add(429);
-            }
+            // StatusCodeHttpResult is used for 429 since there's no typed TooManyRequestsHttpResult
+            outcomes.Add((429, WellKnownTypes.Fqn.HttpResults.StatusCodeHttpResult));
         }
+
+        return outcomes;
     }
 
-    private static void AddSuccessAndBindingOutcomes(
+    private static List<(int Status, string TypeFqn)> GetSuccessAndBindingOutcomes(
         string successTypeFqn,
         SuccessKind successKind,
         bool isAcceptedResponse,
         bool hasBodyBinding,
-        bool hasValidationError,
-        List<(int Status, string TypeFqn)> unionEntries,
-        HashSet<int> includedStatuses)
+        bool hasValidationError)
     {
+        var outcomes = new List<(int Status, string TypeFqn)>(4);
+
         var successInfo = GetSuccessResponseInfo(successTypeFqn, successKind, isAcceptedResponse);
-        unionEntries.Add((successInfo.StatusCode, successInfo.ResultTypeFqn));
-        includedStatuses.Add(successInfo.StatusCode);
+        outcomes.Add((successInfo.StatusCode, successInfo.ResultTypeFqn));
 
         // 400 response: use ValidationProblem if validation errors are possible, otherwise BadRequest<ProblemDetails>
         // ValidationProblem is preferred when validation errors exist because it provides field-level error details
         var badRequestType = hasValidationError
             ? WellKnownTypes.Fqn.HttpResults.ValidationProblem
             : $"{WellKnownTypes.Fqn.HttpResults.BadRequest}<{WellKnownTypes.Fqn.ProblemDetails}>";
-        unionEntries.Add((400, badRequestType));
-        includedStatuses.Add(400);
+        outcomes.Add((400, badRequestType));
 
         // UnsupportedMediaType for body binding failures (415) - parity with Minimal APIs
         if (hasBodyBinding)
-        {
-            unionEntries.Add((415, WellKnownTypes.Fqn.HttpResults.StatusCodeHttpResult));
-            includedStatuses.Add(415);
-        }
+            outcomes.Add((415, WellKnownTypes.Fqn.HttpResults.StatusCodeHttpResult));
 
         // InternalServerError<ProblemDetails> for unknown/unhandled errors (always present as safety net)
         // This ensures the default switch case always has a valid return type in the union
-        unionEntries.Add((500,
+        outcomes.Add((500,
             $"{WellKnownTypes.Fqn.HttpResults.InternalServerError}<{WellKnownTypes.Fqn.ProblemDetails}>"));
-        includedStatuses.Add(500);
+
+        return outcomes;
     }
 
-    private static bool AddInferredErrorOutcomes(
-        ImmutableArray<string> errorTypeNamesArray,
-        ICollection<(int Status, string TypeFqn)> unionEntries,
-        ISet<int> includedStatuses)
+    private static (List<(int Status, string TypeFqn)> Entries, bool HasUnknown) GetInferredErrorOutcomes(
+        ImmutableArray<string> errorTypeNamesArray)
     {
-        if (errorTypeNamesArray.IsDefaultOrEmpty) return false;
+        var entries = new List<(int Status, string TypeFqn)>();
+        if (errorTypeNamesArray.IsDefaultOrEmpty) return (entries, false);
 
         var hasUnknown = false;
         foreach (var errorTypeName in errorTypeNamesArray
@@ -215,28 +213,14 @@ CanUseUnion: true,
         {
             if (!ErrorMapping.IsKnownErrorType(errorTypeName)) hasUnknown = true;
 
-            AddInferredError(errorTypeName, unionEntries, includedStatuses);
+            // Validation is handled in GetSuccessAndBindingOutcomes (uses ValidationProblem for 400)
+            if (errorTypeName == ErrorMapping.Validation) continue;
+
+            var entry = ErrorMapping.Get(errorTypeName);
+            entries.Add((entry.StatusCode, entry.TypeFqn));
         }
 
-        return hasUnknown;
-    }
-
-    private static void AddInferredError(
-        string errorTypeName,
-        ICollection<(int Status, string TypeFqn)> unionEntries,
-        ISet<int> includedStatuses)
-    {
-        var entry = ErrorMapping.Get(errorTypeName);
-
-        // Validation is now handled in AddSuccessAndBindingOutcomes (uses ValidationProblem for 400)
-        // Skip adding here to avoid duplicate 400 entries
-        if (errorTypeName == ErrorMapping.Validation) return;
-
-        if (!includedStatuses.Contains(entry.StatusCode))
-        {
-            unionEntries.Add((entry.StatusCode, entry.TypeFqn));
-            includedStatuses.Add(entry.StatusCode);
-        }
+        return (entries, hasUnknown);
     }
 
     private static UnionTypeResult BuildFallbackResult(
@@ -245,12 +229,14 @@ CanUseUnion: true,
         EquatableArray<ProducesErrorInfo> declaredProducesErrors,
         bool hasValidationError)
     {
+        var statuses = new HashSet<int>(includedStatuses);
+
         if (!inferredCustomErrors.IsDefaultOrEmpty)
         {
             foreach (var custom in inferredCustomErrors.AsImmutableArray())
             {
                 if (custom.HttpStatusCode is >= 400 and <= 599)
-                    includedStatuses.Add(custom.HttpStatusCode.Value);
+                    statuses.Add(custom.HttpStatusCode.Value);
             }
         }
 
@@ -259,14 +245,14 @@ CanUseUnion: true,
             foreach (var pe in declaredProducesErrors.AsImmutableArray())
             {
                 if (pe.StatusCode >= 400)
-                    includedStatuses.Add(pe.StatusCode);
+                    statuses.Add(pe.StatusCode);
             }
         }
 
         return new UnionTypeResult(
             CanUseUnion: false,
             WellKnownTypes.Fqn.Result,
-            new EquatableArray<int>([.. includedStatuses.Where(static s => s >= 400).OrderBy(static x => x)]),
+            new EquatableArray<int>([.. statuses.Where(static s => s >= 400).OrderBy(static x => x)]),
             hasValidationError);
     }
 }
