@@ -26,7 +26,7 @@
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
         <MeziantouAnalyzerVersion>3.0.363</MeziantouAnalyzerVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
-        <ANcpLuaRoslynUtilitiesVersion>6.0.37</ANcpLuaRoslynUtilitiesVersion>
+        <ANcpLuaRoslynUtilitiesVersion>6.0.45</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
         <MicrosoftCodeAnalysisAnalyzersVersion>5.13.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
@@ -38,7 +38,7 @@
         <!-- renovate: datasource=nuget depName=Roslynator.Analyzers -->
         <RoslynatorAnalyzersVersion>5.1.0</RoslynatorAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=ANcpLua.Fprog.Analyzers -->
-        <ANcpLuaFprogAnalyzersVersion>0.21.0</ANcpLuaFprogAnalyzersVersion>
+        <ANcpLuaFprogAnalyzersVersion>0.22.0</ANcpLuaFprogAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=JonSkeet.RoslynAnalyzers -->
         <JonSkeetRoslynAnalyzersVersion>1.0.0-beta.7</JonSkeetRoslynAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.SourceLink.GitHub -->

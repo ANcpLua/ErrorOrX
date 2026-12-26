@@ -5,7 +5,7 @@
     "allowPrerelease": true
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "6.2.28"
+    "ANcpLua.NET.Sdk": "6.2.30"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
