@@ -24,11 +24,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- FprogUnionRulesTests loads the analyzer DLL the build itself runs (Directory.Build.targets). -->
         <!-- Snapshot.cs reads and writes the approved files here. -->
         <AssemblyMetadata Include="SnapshotDirectory" Value="$(MSBuildProjectDirectory)/Snapshots"/>
-        <AssemblyMetadata Include="FprogAnalyzersPath"
-                          Value="$(PkgANcpLua_Fprog_Analyzers)/analyzers/dotnet/cs/ANcpLua.Fprog.Analyzers.dll"/>
     </ItemGroup>
 
     <ItemGroup>

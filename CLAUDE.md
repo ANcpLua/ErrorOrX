@@ -25,12 +25,12 @@ The first three commands are the gate before a push. The third is described unde
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set that
 ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`).
 Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
-`Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, and `global.json` pins
-the version under `msbuild-sdks`, where Renovate (`renovate.json`, rules from `ANcpLua/renovate-config`) bumps it. The SDK sets defaults and adds two
-analyzers: ANcpLua.Ward (since 6.1) and, since 6.2 (2026-12-13), Microsoft.CodeAnalysis.BannedApiAnalyzers, which it ships, with
-its banned-API list (RS0030). The repository's own `BannedSymbols.txt` repeated 38 of its entries (RS0031) and was deleted
-then. `Directory.Build.targets` adds every other analyzer package, and they keep their own defaults: the set leaves their
-rules to this repository.
+`Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once (with `<Ward>off</Ward>`
+while Ward 1.0 is in progress), and `global.json` pins the version under `msbuild-sdks`, where Renovate
+(`renovate.json`, rules from `ANcpLua/renovate-config`) bumps it. The SDK sets defaults and adds
+Microsoft.CodeAnalysis.BannedApiAnalyzers (since 6.2, 2026-12-13) with its banned-API list (RS0030). The repository's
+own `BannedSymbols.txt` repeated 38 of its entries (RS0031) and was deleted then. `Directory.Build.targets` adds every
+other analyzer package, and they keep their own defaults: the set leaves their rules to this repository.
 `Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
 `System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
 
@@ -288,31 +288,21 @@ tests/
 
 ## Dependencies
 
-| Package                          | Version source                                         | Purpose                         |
-|----------------------------------|--------------------------------------------------------|---------------------------------|
-| ANcpLua.Ward                     | ANcpLua.NET.Sdk 6.1+ (`global.json`)                   | Rules for mistakes agents make  |
-| Microsoft.CodeAnalysis.BannedApiAnalyzers | ANcpLua.NET.Sdk 6.2+ (`global.json`)          | RS0030 on the SDK's banned list |
-| Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |
-| xunit.v3.mtp-v2                  | `Version.props` `XunitV3MtpV2Version`                  | Testing framework               |
-| AwesomeAssertions                | `Version.props` `AwesomeAssertionsVersion`             | Fluent assertions               |
-| ANcpLua.Fprog.Analyzers          | `Version.props` `ANcpLuaFprogAnalyzersVersion`         | Union rules, functional core    |
+| Package                                   | Version source                                       | Purpose                         |
+|-------------------------------------------|------------------------------------------------------|---------------------------------|
+| Microsoft.CodeAnalysis.BannedApiAnalyzers | ANcpLua.NET.Sdk 6.2+ (`global.json`)                 | RS0030 on the SDK's banned list |
+| Microsoft.CodeAnalysis.CSharp             | `Version.props` `MicrosoftCodeAnalysisCSharpVersion` | Roslyn APIs                     |
+| xunit.v3.mtp-v2                           | `Version.props` `XunitV3MtpV2Version`                | Testing framework               |
+| AwesomeAssertions                         | `Version.props` `AwesomeAssertionsVersion`           | Fluent assertions               |
 
-## Union rules and the functional core
+## Union exhaustiveness and purity
 
-`Directory.Build.targets` runs ANcpLua.Fprog.Analyzers on every project (`PrivateAssets="all"`, so packages don't
-depend on it). Its union rules check every match over `ErrorOr<T>`: FP0404 (a `default` or `new()` union), FP0501
-(a catch-all arm), FP0502 (a switch statement that misses a case) and FP0503 (`is`/`as` picking one case). They
-report warnings, which `TreatWarningsAsErrors` turns into build errors here. Match with a `switch` that names
-`Success<T>`, `Failure` and `null`. `tests/ErrorOrX.Tests/ErrorOr/ErrorOr.DefaultTests.cs` creates the empty union
-on purpose, so `.editorconfig` switches FP0404 off for that file alone.
+`ErrorOr<T>` is a C# 15 union, so the compiler checks switch expressions over it for completeness (CS8509,
+pinned by `UnionExhaustivenessTests`). Match with a `switch` that names `Success<T>`, `Failure` and `null`.
 
-`Error`, `ErrorType` and the result markers (`Success`, `Created`, `Updated`, `Deleted`, `Result`) carry
-`[Fprog.FunctionalCore]`, so a finding of the functional rules (pure, immutable, total) in them fails the build;
-`FunctionalCoreTests` pins that list, because removing a mark takes a type out of the checks without a diagnostic.
-`warnings.yml` also runs `ref effects --pure` on `ErrorOrX.dll` (100% pure), `ErrorOr.Analyzers.UnionDescriptors`, and the pure core models/validators/resolvers of `ErrorOrX.Generators.dll`, and rejects any `"FP0901` suppression under `src/`.
-`ErrorOr<T>`, `Success<T>` and `Failure` are outside the core: the empty union and invalid arguments throw
-(FP0301), the async members return tasks (FP0802), the void members and `Deconstruct` return nothing (FP0101).
-Marking the union core produced 532 findings with Fprog 0.16.0 (measured 2026-12-07).
+`warnings.yml` runs `ref effects --pure` on `ErrorOrX.dll` (100% pure), `ErrorOr.Analyzers.UnionDescriptors`,
+and the pure core models/validators/resolvers of `ErrorOrX.Generators.dll`. Ward is switched off in
+`Directory.Build.props` (`<Ward>off</Ward>`) while Ward 1.0 merges the former Fprog rules.
 
 ## Before Writing New Code
 

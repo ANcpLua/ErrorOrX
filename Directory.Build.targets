@@ -1,7 +1,7 @@
 <Project>
-    <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk installs ANcpLua.Ward
-         (WD rules for mistakes coding agents make) since 6.1, and since 6.2 the banned-API analyzer it ships with its
-         list (RS0030). -->
+    <!-- The analyzer packages of every project, versions in Version.props. ANcpLua.NET.Sdk also ships
+         Microsoft.CodeAnalysis.BannedApiAnalyzers with its banned-API list (RS0030) since 6.2; Ward is
+         switched off in Directory.Build.props (<Ward>off</Ward>). -->
     <ItemGroup>
         <PackageReference Include="ErrorProne.NET.CoreAnalyzers" PrivateAssets="all"/>
         <PackageReference Include="ErrorProne.NET.Structs" PrivateAssets="all"/>
@@ -10,8 +10,5 @@
         <PackageReference Include="Roslynator.CodeAnalysis.Analyzers" PrivateAssets="all"/>
         <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all"/>
         <PackageReference Include="JonSkeet.RoslynAnalyzers" PrivateAssets="all"/>
-        <!-- Union rules (FP0404, FP0501-FP0503) on every match over ErrorOr<T> and the functional-core
-             rules on types marked [Fprog.FunctionalCore]. -->
-        <PackageReference Include="ANcpLua.Fprog.Analyzers" PrivateAssets="all" GeneratePathProperty="true"/>
     </ItemGroup>
 </Project>

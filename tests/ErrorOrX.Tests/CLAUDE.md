@@ -22,9 +22,6 @@ dotnet test --project tests/ErrorOrX.Tests --filter-method "*Should_Return_Value
 | `ErrorOr.EqualityTests.cs`      | Equality, hash codes, operators    |
 | `ErrorOr.ImmutabilityTests.cs`  | Immutability guarantees            |
 | `ErrorOr.InterfaceTests.cs`     | IUnion and IEquatable views        |
-| `FunctionalCoreTests.cs`        | Which types are functional core    |
-
-`ErrorOr.DefaultTests.cs` creates the empty union on purpose; `.editorconfig` switches FP0404 off for that file.
 
 ### Fluent API
 

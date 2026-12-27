@@ -37,8 +37,7 @@ Verify diagnostics are emitted correctly:
 | EOE034-036 | Validation reflection, JSON context warnings |
 | EOE037     | `ErrorOr<T>.Value` read outside a pattern (`ErrorOrValueAccessAnalyzerTests`, against the real union) |
 
-`FprogUnionRulesTests` runs the ANcpLua.Fprog.Analyzers DLL the build references over code that matches on
-`ErrorOr<T>` and checks FP0404, FP0501, FP0502, FP0503 and the compiler's CS8509.
+`UnionExhaustivenessTests` compiles code matching on the real `ErrorOr<T>` union and checks that the C# 15 compiler reports CS8509 when a case is missing.
 
 ## Snapshot Testing
 

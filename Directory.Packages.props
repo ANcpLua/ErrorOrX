@@ -16,7 +16,6 @@
         <PackageVersion Include="Roslynator.CodeAnalysis.Analyzers" Version="$(RoslynatorAnalyzersVersion)"/>
         <PackageVersion Include="Meziantou.Analyzer" Version="$(MeziantouAnalyzerVersion)"/>
         <PackageVersion Include="JonSkeet.RoslynAnalyzers" Version="$(JonSkeetRoslynAnalyzersVersion)"/>
-        <PackageVersion Include="ANcpLua.Fprog.Analyzers" Version="$(ANcpLuaFprogAnalyzersVersion)"/>
         <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="$(MicrosoftSourceLinkGitHubVersion)"/>
         <PackageVersion Include="xunit.v3.mtp-v2" Version="$(XunitV3MtpV2Version)"/>
         <PackageVersion Include="AwesomeAssertions" Version="$(AwesomeAssertionsVersion)"/>

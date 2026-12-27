@@ -5,8 +5,7 @@ namespace ErrorOrX.Tests.ErrorOr;
 /// <summary>
 ///     <c>default(ErrorOr&lt;TValue&gt;)</c> and <c>new ErrorOr&lt;TValue&gt;()</c> hold no case. That value is a bug:
 ///     every member throws <see cref="InvalidOperationException" /> on it, except Equals, GetHashCode and ToString,
-///     which must not throw. This file creates the empty union on purpose, so `.editorconfig` switches FP0404 off for
-///     it alone; everywhere else in the repository FP0404 fails the build at such an expression.
+///     which must not throw.
 /// </summary>
 public class ErrorOrDefaultTests
 {

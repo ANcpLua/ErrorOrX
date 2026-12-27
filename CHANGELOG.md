@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.3.2] - 2026-12-27
+
+### Changed
+
+- Removed `ANcpLua.Fprog.Analyzers` (and its `[Fprog.FunctionalCore]` markers) and switched Ward off
+  (`<Ward>off</Ward>`) while Ward 1.0 merges the Fprog rules; compiler union exhaustiveness (CS8509) and
+  `ref effects --pure` purity gates remain active.
+
 ## [7.3.1] - 2026-12-27
 
 ### Changed

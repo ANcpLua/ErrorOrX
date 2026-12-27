@@ -5,6 +5,8 @@
 
     <PropertyGroup>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- Keep ANcpLua.Ward rules out of the build while Ward 1.0 is in progress (ANcpLua.NET.Sdk Common.props). -->
+        <Ward>off</Ward>
         <Authors>ANcpLua</Authors>
         <Copyright>Copyright (c) 2025 Alexander Nachtmann</Copyright>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>

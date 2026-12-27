@@ -12,7 +12,7 @@ insert_final_newline = true
 # What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set
 # of ANcpLua.NET.Sdk (docs/specs/shared-rule-set.md in ANcpLua/ANcpLua.NET.Sdk). This file holds what
 # differs from the set, each key with its reason above it, and the rules of the analyzer packages
-# that Directory.Build.targets adds (ANcpLua.Ward among them), which the set leaves to this repository.
+# that Directory.Build.targets adds, which the set leaves to this repository.
 [*.cs]
 # A lambda that captures nothing is marked static in this repository. The set turns IDE0320 (make anonymous
 # function static) off; ANcpLua.Analyzers reported the same as AL1700 until Ward replaced it on 2026-12-12.
@@ -51,12 +51,6 @@ dotnet_diagnostic.RCS1084.severity = none
 # Roslynator release understands union declarations.
 [src/ErrorOrX/ErrorOr.cs]
 dotnet_diagnostic.RCS1263.severity = none
-
-# ErrorOr.DefaultTests.cs creates default(ErrorOr<T>) and new ErrorOr<T>() on purpose to pin how the empty
-# union behaves (members throw; Equals, GetHashCode and ToString do not). FP0404 reports every such expression
-# elsewhere in the repository.
-[tests/ErrorOrX.Tests/ErrorOr/ErrorOr.DefaultTests.cs]
-dotnet_diagnostic.FP0404.severity = none
 
 # ErrorOr.EqualityTests.cs tells two Person records apart by their Name: the tests compare ErrorOr<Person> values
 # through the record's Equals and GetHashCode, which read Name, and Rider does not count that as a read (measured
