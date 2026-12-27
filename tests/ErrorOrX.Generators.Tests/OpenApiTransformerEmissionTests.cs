@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
@@ -46,6 +47,7 @@ public sealed class OpenApiTransformerEmissionTests
         typeof(TypedResults),
         typeof(IEndpointNameMetadata),
         typeof(IServiceCollection),
+        typeof(ApiDescription),
         typeof(Error)
     ];
 
@@ -272,9 +274,12 @@ public sealed class OpenApiTransformerEmissionTests
 
                                               [Get("/private")]
                                               private static ErrorOr<PrivateNestedDto> GetPrivate() => new PrivateNestedDto("x");
+                                          }
 
+                                          file static class FileEdgeApi
+                                          {
                                               [Get("/file")]
-                                              private static ErrorOr<FileLocalDto> GetFileLocal() => new FileLocalDto("y");
+                                              public static ErrorOr<FileLocalDto> GetFileLocal() => new FileLocalDto("y");
                                           }
                                       }
                                       """;

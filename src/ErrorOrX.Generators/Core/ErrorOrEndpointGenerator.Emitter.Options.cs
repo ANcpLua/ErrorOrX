@@ -110,7 +110,7 @@ public sealed partial class ErrorOrEndpointGenerator
                                       public static IErrorOrEndpointsBuilder UseJsonContext<TContext>(this IErrorOrEndpointsBuilder builder)
                                           where TContext : global::System.Text.Json.Serialization.JsonSerializerContext, new()
                                       {
-                                          builder.Services.ConfigureHttpJsonOptions(options =>
+                                          global::Microsoft.Extensions.DependencyInjection.HttpJsonServiceExtensions.ConfigureHttpJsonOptions(builder.Services, options =>
                                           {
                                               options.SerializerOptions.TypeInfoResolverChain.Insert(0, new TContext());
                                           });
@@ -127,7 +127,7 @@ public sealed partial class ErrorOrEndpointGenerator
                                       {
                                           if (enabled)
                                           {
-                                              builder.Services.ConfigureHttpJsonOptions(options =>
+                                              global::Microsoft.Extensions.DependencyInjection.HttpJsonServiceExtensions.ConfigureHttpJsonOptions(builder.Services, options =>
                                               {
                                                   options.SerializerOptions.PropertyNamingPolicy = global::System.Text.Json.JsonNamingPolicy.CamelCase;
                                               });
@@ -145,7 +145,7 @@ public sealed partial class ErrorOrEndpointGenerator
                                       {
                                           if (enabled)
                                           {
-                                              builder.Services.ConfigureHttpJsonOptions(options =>
+                                              global::Microsoft.Extensions.DependencyInjection.HttpJsonServiceExtensions.ConfigureHttpJsonOptions(builder.Services, options =>
                                               {
                                                   options.SerializerOptions.DefaultIgnoreCondition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
                                               });

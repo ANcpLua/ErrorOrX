@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ErrorOrX.Generators.Tests;
 
@@ -35,7 +36,11 @@ internal static class GeneratorRunner
             parseOptions: parseOptions,
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 
-        driver = driver.RunGenerators(compilation, cancellationToken);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out var outputCompilation,
+            out _,
+            cancellationToken);
         var firstRun = driver.GetRunResult();
 
         var secondCompilation = CSharpCompilation.Create(
@@ -47,7 +52,7 @@ internal static class GeneratorRunner
         driver = driver.RunGenerators(secondCompilation, cancellationToken);
         var secondRun = driver.GetRunResult();
 
-        return new GeneratorResult(firstRun, secondRun, typeof(TGenerator));
+        return new GeneratorResult(firstRun, secondRun, outputCompilation, typeof(TGenerator));
     }
 }
 
@@ -78,16 +83,19 @@ public sealed class GeneratorResult : IDisposable
     private readonly List<string> _failures = [];
     private readonly GeneratorDriverRunResult _firstRun;
     private readonly Type _generatorType;
+    private readonly Compilation _outputCompilation;
     private readonly GeneratorDriverRunResult _secondRun;
     private bool _disposed;
 
     internal GeneratorResult(
         GeneratorDriverRunResult firstRun,
         GeneratorDriverRunResult secondRun,
+        Compilation outputCompilation,
         Type generatorType)
     {
         _firstRun = firstRun;
         _secondRun = secondRun;
+        _outputCompilation = outputCompilation;
         _generatorType = generatorType;
 
         Files = firstRun.Results
@@ -144,14 +152,118 @@ public sealed class GeneratorResult : IDisposable
 
     public GeneratorResult Compiles()
     {
-        var errors = Diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).ToList();
-        if (errors.Count > 0)
+        var generatorErrors = Diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).ToList();
+        if (generatorErrors.Count > 0)
         {
-            var list = string.Join("\n", errors.Select(static d => $"  {d.Id}: {d.GetMessage(CultureInfo.InvariantCulture)}"));
-            _failures.Add($"Generator produced {errors.Count} error diagnostic(s):\n{list}");
+            var list = string.Join("\n", generatorErrors.Select(static d => $"  {d.Id}: {d.GetMessage(CultureInfo.InvariantCulture)}"));
+            _failures.Add($"Generator produced {generatorErrors.Count} error diagnostic(s):\n{list}");
+        }
+
+        var compilation = WithJsonSerializerContextStubs(_outputCompilation);
+        var compilationErrors = compilation.GetDiagnostics()
+            .Where(static d => d.Severity == DiagnosticSeverity.Error)
+            .ToList();
+        if (compilationErrors.Count > 0)
+        {
+            var list = string.Join("\n", compilationErrors.Select(static d =>
+            {
+                var lineSpan = d.Location.GetLineSpan();
+                var path = string.IsNullOrEmpty(lineSpan.Path) ? "<input>" : Path.GetFileName(lineSpan.Path);
+                var line = lineSpan.StartLinePosition.Line + 1;
+                return $"  {path}({line}): {d.Id}: {d.GetMessage(CultureInfo.InvariantCulture)}";
+            }));
+            _failures.Add($"Output compilation produced {compilationErrors.Count} error(s):\n{list}");
         }
 
         return this;
+    }
+
+    /// <summary>
+    ///     Supplies the 3 abstract/constructor members that <c>System.Text.Json.SourceGeneration</c> emits in a
+    ///     real SDK build for any <c>partial class ... : JsonSerializerContext</c> (both user fixtures and the
+    ///     optional <c>ErrorOrJsonContext.g.cs</c>), without suppressing any compiler diagnostic IDs.
+    /// </summary>
+    private static Compilation WithJsonSerializerContextStubs(Compilation compilation)
+    {
+        var jsonContextType = compilation.GetTypeByMetadataName("System.Text.Json.Serialization.JsonSerializerContext");
+        if (jsonContextType is null)
+            return compilation;
+
+        var pending = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var tree in compilation.SyntaxTrees)
+        {
+            var root = tree.GetRoot();
+            var model = compilation.GetSemanticModel(tree);
+            foreach (var declaration in root.DescendantNodes().OfType<ClassDeclarationSyntax>())
+            {
+                if (!declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
+                    continue;
+
+                if (model.GetDeclaredSymbol(declaration) is not { } symbol)
+                    continue;
+
+                if (!SymbolEqualityComparer.Default.Equals(symbol.BaseType, jsonContextType))
+                    continue;
+
+                if (symbol.GetMembers("GetTypeInfo").OfType<IMethodSymbol>().Any())
+                    continue;
+
+                pending.Add(symbol);
+            }
+        }
+
+        if (pending.Count == 0)
+            return compilation;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("#nullable enable");
+        foreach (var symbol in pending.OrderBy(static s => s.ToDisplayString(), StringComparer.Ordinal))
+        {
+            var hasNamespace = !symbol.ContainingNamespace.IsGlobalNamespace;
+            var depth = 0;
+            if (hasNamespace)
+            {
+                sb.Append("namespace ").Append(symbol.ContainingNamespace.ToDisplayString()).AppendLine();
+                sb.AppendLine("{");
+                depth++;
+            }
+
+            var containers = new Stack<INamedTypeSymbol>();
+            for (var parent = symbol.ContainingType; parent is not null; parent = parent.ContainingType)
+                containers.Push(parent);
+
+            while (containers.Count > 0)
+            {
+                var container = containers.Pop();
+                var containerIndent = new string(' ', depth * 4);
+                var kind = container.TypeKind == TypeKind.Struct ? "struct" : "class";
+                sb.Append(containerIndent).Append("partial ").Append(kind).Append(' ').Append(container.Name).AppendLine();
+                sb.Append(containerIndent).AppendLine("{");
+                depth++;
+            }
+
+            var indent = new string(' ', depth * 4);
+            sb.Append(indent).Append("partial class ").Append(symbol.Name).AppendLine();
+            sb.Append(indent).AppendLine("{");
+            if (!symbol.InstanceConstructors.Any(static c => !c.IsImplicitlyDeclared && c.Parameters.Length == 0))
+                sb.Append(indent).Append("    public ").Append(symbol.Name).AppendLine("() : base(null) { }");
+            sb.Append(indent).AppendLine(
+                "    protected override global::System.Text.Json.JsonSerializerOptions? GeneratedSerializerOptions => null;");
+            sb.Append(indent).AppendLine(
+                "    public override global::System.Text.Json.Serialization.Metadata.JsonTypeInfo? GetTypeInfo(global::System.Type type) => null;");
+            sb.Append(indent).AppendLine("}");
+
+            while (depth > 0)
+            {
+                depth--;
+                sb.Append(new string(' ', depth * 4)).AppendLine("}");
+            }
+        }
+
+        var parseOptions = compilation.SyntaxTrees.FirstOrDefault()?.Options as CSharpParseOptions
+                           ?? new CSharpParseOptions(LanguageVersion.CSharp15);
+        var stubTree = CSharpSyntaxTree.ParseText(sb.ToString(), parseOptions, path: "__JsonSerializerContextStubs.g.cs");
+        return compilation.AddSyntaxTrees(stubTree);
     }
 
     public GeneratorResult IsCached(params string[] requiredStepNames)

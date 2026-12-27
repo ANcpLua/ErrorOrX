@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.3.3] - 2026-12-27
+
+### Fixed
+
+- Qualified `ConfigureHttpJsonOptions` calls in generated `ErrorOrEndpointOptions.g.cs` via
+  `global::Microsoft.Extensions.DependencyInjection.HttpJsonServiceExtensions.ConfigureHttpJsonOptions`,
+  fixing `CS1061` in consumer projects with `<ImplicitUsings>disable</ImplicitUsings>`.
+- Upgraded `GeneratorResult.Compiles()` in `ErrorOrX.Generators.Tests` to run Roslyn's compiler over
+  the generator's updated compilation (`RunGeneratorsAndUpdateCompilation`) rather than checking only
+  generator diagnostics, verifying emitted C# across the generator test suite.
+
 ## [7.3.2] - 2026-12-27
 
 ### Changed

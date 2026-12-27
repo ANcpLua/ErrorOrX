@@ -1,7 +1,9 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.OutputCaching;
@@ -21,6 +23,11 @@ public abstract class GeneratorTestBase
     [
         typeof(HttpContext),
         typeof(TypedResults),
+        typeof(HttpJsonServiceExtensions),
+        typeof(RouteData),
+        typeof(AuthenticationProperties),
+        typeof(IQueryCollection),
+        typeof(IFeatureCollection),
         typeof(FromBodyAttribute),
         typeof(EmptyBodyBehavior),
         typeof(IEndpointNameMetadata),
@@ -35,10 +42,11 @@ public abstract class GeneratorTestBase
         typeof(OutputCacheAttribute),
         typeof(EnableCorsAttribute),
         typeof(DisableCorsAttribute),
-        // API versioning attributes
+        // API versioning attributes and HTTP endpoint extensions
         typeof(ApiVersionAttribute),
         typeof(ApiVersionNeutralAttribute),
         typeof(MapToApiVersionAttribute),
+        typeof(Asp.Versioning.Builder.ApiVersionSet),
         // DataAnnotations — pulls System.ComponentModel.Annotations.dll into the test compilation
         // so [Required]/[StringLength]/[Range] resolve to real symbols with proper BaseType chains.
         // Without this, EOE034's IsOrInheritsFrom walk has nothing to traverse and silently no-ops.
@@ -53,6 +61,11 @@ public abstract class GeneratorTestBase
     [
         typeof(HttpContext),
         typeof(TypedResults),
+        typeof(HttpJsonServiceExtensions),
+        typeof(RouteData),
+        typeof(AuthenticationProperties),
+        typeof(IQueryCollection),
+        typeof(IFeatureCollection),
         typeof(FromBodyAttribute),
         typeof(EmptyBodyBehavior),
         typeof(IEndpointNameMetadata),
@@ -78,6 +91,18 @@ public abstract class GeneratorTestBase
     {
         return Task.FromResult(GeneratorRunner.Run<ErrorOrEndpointGenerator>(
             source, s_requiredTypes, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    ///     Runs the generator with <c>Microsoft.Extensions.Validation</c> referenced so the
+    ///     .NET 11 <c>ErrorOrValidatableInfoResolver</c> emission path is exercised and compile-checked.
+    /// </summary>
+    protected static Task<GeneratorResult> RunWithValidationResolverAsync(string source)
+    {
+        return Task.FromResult(GeneratorRunner.Run<ErrorOrEndpointGenerator>(
+            source,
+            [.. s_requiredTypes, typeof(Microsoft.Extensions.Validation.ValidationOptions)],
+            TestContext.Current.CancellationToken));
     }
 
     /// <summary>

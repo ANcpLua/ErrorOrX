@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis;
+using Xunit.Sdk;
+
 namespace ErrorOrX.Generators.Tests;
 
 /// <summary>
@@ -92,5 +95,54 @@ public class GeneratorCachingTests : GeneratorTestBase
         // regressed.
         result.IsCached("ErrorOrContext");
         result.IsCached("EndpointBindingFlow");
+    }
+
+    [Fact]
+    public async Task ValidationResolver_Emits_And_Compiles_When_ValidationOptions_Is_Present()
+    {
+        const string Source = """
+                              using System.ComponentModel.DataAnnotations;
+                              using ErrorOr;
+
+                              namespace ValidationCompileTest;
+
+                              public sealed record CreateWidget([property: Required] [property: StringLength(50)] string Name);
+
+                              public static class WidgetEndpoints
+                              {
+                                  [Post("/widgets")]
+                                  public static ErrorOr<string> Create(CreateWidget request) => request.Name;
+                              }
+                              """;
+
+        using var result = await RunWithValidationResolverAsync(Source);
+
+        result.Produces("ErrorOrValidationResolver.g.cs").Compiles();
+    }
+
+    [Fact]
+    public void Compiles_Fails_When_Emitted_Source_Has_Compilation_Error()
+    {
+        var act = static () =>
+        {
+            using var result = GeneratorRunner.Run<BrokenSourceGenerator>(
+                "public static class Input { }",
+                [],
+                TestContext.Current.CancellationToken);
+
+            result.Compiles();
+        };
+
+        act.Should().Throw<FailException>()
+            .Which.Message.Should().Contain("CS0246").And.Contain("Broken.g.cs");
+    }
+
+    private sealed class BrokenSourceGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            context.RegisterPostInitializationOutput(static ctx =>
+                ctx.AddSource("Broken.g.cs", "public static class Broken { public static MissingType Foo() => default!; }"));
+        }
     }
 }
