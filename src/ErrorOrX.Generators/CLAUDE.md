@@ -127,16 +127,16 @@ public static ErrorOr<List<Todo>> Search([AsParameters] SearchFilter filter) => 
 | `RouteValidator.cs`          | Route validation and parameter lookup                 |
 | `ResultsUnionTypeBuilder.cs` | Build Results<...> union types                        |
 
-## ANcpLua.Roslyn.Utilities Used
+## Internal Generator Helpers
 
-| Utility               | Purpose                                |
-|-----------------------|----------------------------------------|
-| `DiagnosticFlow<T>`   | Railway-oriented error handling        |
-| `.SelectFlow()`       | Transform with diagnostic collection   |
-| `EquatableArray<T>`   | Value-equality for incremental caching |
-| `AwaitableContext`    | Unwrap `Task<T>`, `ValueTask<T>`       |
-| `CollectionContext`   | Unwrap collections                     |
-| `.WithTrackingName()` | Add step name for cache verification   |
+| Helper                                 | Purpose                                              |
+|----------------------------------------|------------------------------------------------------|
+| `Helpers/EquatableArray.cs`            | Value-equatable array for incremental caching        |
+| `Helpers/DiagnosticFlow.cs`            | Railway-oriented error/diagnostic carrier (`LocationInfo`, `DiagnosticInfo`, `DiagnosticFlow<T>`) |
+| `Helpers/PipelineExtensions.cs`        | `CollectAsEquatableArray`, `WhereNotNull`, `SelectFlow`, `ReportAndContinue`, `IsToggleEnabled` |
+| `Helpers/RoslynExtensions.cs`          | Symbol, attribute, compilation, and header helpers   |
+| `Helpers/StringExtensions.cs`          | Type-name, identifier, escaping, and ordinal helpers |
+| `Polyfills/CompilerPolyfills.cs`       | `netstandard2.0` compiler polyfills (`IsExternalInit`, nullability attributes, `Index`/`Range`) |
 
 ## MSBuild Properties
 
@@ -160,7 +160,7 @@ dotnet test --project tests/ErrorOrX.Generators.Tests --filter-class "*ResultsUn
 
 ```
 analyzers/dotnet/cs/
-  ErrorOrX.Generators.dll       (ANcpLua.Roslyn.Utilities.Sources compiled in)
+  ErrorOrX.Generators.dll
 build/
   ErrorOrX.Generators.props     (MSBuild properties)
 ```

@@ -1,4 +1,3 @@
-using ANcpLua.Roslyn.Utilities.Models;
 using ErrorOr.Analyzers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -72,10 +71,11 @@ public sealed partial class ErrorOrEndpointGenerator
 
         var location = method.Locations.FirstOrDefault() ?? Location.None;
 
-        // 1. Validate shape using SemanticGuard + DiagnosticFlow (The Railway Pattern)
-        var methodAnalysisFlow = SemanticGuard.For(method)
-            .MustBeStatic(DiagnosticInfo.Create(Descriptors.NonStaticHandler, location, method.Name))
-            .ToFlow()
+        // 1. Validate shape using DiagnosticFlow (The Railway Pattern)
+        var methodAnalysisFlow = (method.IsStatic
+                ? DiagnosticFlow.Ok(method)
+                : DiagnosticFlow.Fail<IMethodSymbol>(
+                    DiagnosticInfo.Create(Descriptors.NonStaticHandler, location, method.Name)))
             .Then(m =>
             {
                 var returnInfo = ExtractErrorOrReturnType(m.ReturnType);

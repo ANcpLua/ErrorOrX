@@ -1,28 +1,23 @@
 using System.Text.RegularExpressions;
-using ANcpLua.Roslyn.Utilities.Matching;
 using Microsoft.CodeAnalysis;
-using SymbolMatch = ANcpLua.Roslyn.Utilities.Matching.Match;
 
 namespace ErrorOr.Generators;
 
 public sealed partial class ErrorOrEndpointGenerator
 {
-    /// <summary>
-    ///     Pattern matchers for DI service detection using ANcpLua.Roslyn.Utilities.
-    ///     These patterns identify types that should be resolved from DI container.
-    /// </summary>
-    private static readonly TypeMatcher s_serviceNameMatcher = SymbolMatch.Type()
-        .Where(static t => t.Name.EndsWithOrdinal("Service") ||
-                           t.Name.EndsWithOrdinal("Repository") ||
-                           t.Name.EndsWithOrdinal("Handler") ||
-                           t.Name.EndsWithOrdinal("Manager") ||
-                           t.Name.EndsWithOrdinal("Provider") ||
-                           t.Name.EndsWithOrdinal("Factory") ||
-                           t.Name.EndsWithOrdinal("Client"));
-
-    private static readonly TypeMatcher s_dbContextMatcher = SymbolMatch.Type()
-        .Where(static t => t.Name.EndsWithOrdinal("Context") &&
-                           (t.Name.ContainsOrdinal("Db") || t.Name.StartsWithOrdinal("Db")));
+    private static bool IsServiceTypeName(string name)
+    {
+        return name.EndsWith("Service", StringComparison.Ordinal) ||
+               name.EndsWith("Repository", StringComparison.Ordinal) ||
+               name.EndsWith("Handler", StringComparison.Ordinal) ||
+               name.EndsWith("Manager", StringComparison.Ordinal) ||
+               name.EndsWith("Provider", StringComparison.Ordinal) ||
+               name.EndsWith("Factory", StringComparison.Ordinal) ||
+               name.EndsWith("Client", StringComparison.Ordinal) ||
+               (name.EndsWith("Context", StringComparison.Ordinal) &&
+                (name.IndexOf("Db", StringComparison.Ordinal) >= 0 ||
+                 name.StartsWith("Db", StringComparison.Ordinal)));
+    }
 
     private static EmptyBodyBehavior DetectEmptyBodyBehavior(ISymbol parameter)
     {
@@ -313,7 +308,6 @@ public sealed partial class ErrorOrEndpointGenerator
 
     /// <summary>
     ///     Detects if a type is likely a DI service based on naming conventions.
-    ///     Uses composable type matchers from ANcpLua.Roslyn.Utilities.
     /// </summary>
     private static bool IsLikelyServiceType(ITypeSymbol type)
     {
@@ -323,14 +317,7 @@ public sealed partial class ErrorOrEndpointGenerator
         // Abstract types are typically services
         if (type.IsAbstract) return true;
 
-        // Check using fluent matchers for common DI naming patterns
-        if (type is INamedTypeSymbol namedType)
-        {
-            if (s_serviceNameMatcher.Matches(namedType) || s_dbContextMatcher.Matches(namedType))
-                return true;
-        }
-
-        return false;
+        return type is INamedTypeSymbol namedType && IsServiceTypeName(namedType.Name);
     }
 
     /// <summary>

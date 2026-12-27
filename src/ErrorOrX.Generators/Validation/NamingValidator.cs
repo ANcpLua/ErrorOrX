@@ -1,4 +1,3 @@
-using ANcpLua.Roslyn.Utilities.Models;
 using ErrorOr.Analyzers;
 using Microsoft.CodeAnalysis;
 
@@ -49,7 +48,7 @@ internal static class NamingValidator
         if (!char.IsUpper(name[0])) return false;
 
         // No underscores allowed in PascalCase
-        if (name.Contains('_', StringComparison.Ordinal)) return false;
+        if (name.IndexOf('_') >= 0) return false;
 
         return true;
     }

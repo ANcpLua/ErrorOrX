@@ -1,5 +1,3 @@
-using System.Globalization;
-using ANcpLua.Roslyn.Utilities.Testing;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
@@ -76,20 +74,20 @@ public abstract class GeneratorTestBase
     ///     Runs the ErrorOrEndpointGenerator on the provided source and returns the result
     ///     for fluent assertions (IsClean, Compiles, IsCached, etc.).
     /// </summary>
-    protected static async Task<GeneratorResult> RunAsync(string source)
+    protected static Task<GeneratorResult> RunAsync(string source)
     {
-        using var scope = TestConfiguration.WithAdditionalReferences(s_requiredTypes);
-        return await Test<ErrorOrEndpointGenerator>.Run(source, TestContext.Current.CancellationToken);
+        return Task.FromResult(GeneratorRunner.Run<ErrorOrEndpointGenerator>(
+            source, s_requiredTypes, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
     ///     Runs the generator without API versioning package references.
     ///     Used to test EOE029 (versioning package not referenced).
     /// </summary>
-    private static async Task<GeneratorResult> RunWithoutVersioningAsync(string source)
+    private static Task<GeneratorResult> RunWithoutVersioningAsync(string source)
     {
-        using var scope = TestConfiguration.WithAdditionalReferences(s_requiredTypesWithoutVersioning);
-        return await Test<ErrorOrEndpointGenerator>.Run(source, TestContext.Current.CancellationToken);
+        return Task.FromResult(GeneratorRunner.Run<ErrorOrEndpointGenerator>(
+            source, s_requiredTypesWithoutVersioning, TestContext.Current.CancellationToken));
     }
 
     /// <summary>

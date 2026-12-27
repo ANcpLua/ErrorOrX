@@ -1,5 +1,3 @@
-using ANcpLua.Roslyn.Utilities.Models;
-
 namespace ErrorOr.Generators;
 
 /// <summary>

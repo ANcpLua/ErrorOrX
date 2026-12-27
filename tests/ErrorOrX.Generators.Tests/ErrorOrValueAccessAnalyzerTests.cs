@@ -147,9 +147,9 @@ public class ErrorOrValueAccessAnalyzerTests
             new CSharpParseOptions(LanguageVersion.CSharp15),
             cancellationToken: cancellationToken);
 
-        var references = Basic.Reference.Assemblies.Net110.References.All.Cast<MetadataReference>();
-        if (referenceErrorOr)
-            references = references.Append(MetadataReference.CreateFromFile(typeof(Error).Assembly.Location));
+        var references = referenceErrorOr
+            ? TestReferences.ForTypes(typeof(Error))
+            : TestReferences.Net11Core;
 
         var probe = CSharpCompilation.Create("EOE037Probe", [tree], references);
         var compilation = probe.WithOptions(probe.Options

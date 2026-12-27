@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using ANcpLua.Roslyn.Utilities;
 
 namespace ErrorOrX.Generators.Tests;
 
@@ -48,7 +47,7 @@ public class SnapshotIntegrityTests
             .Select(static f => (f.Filename, Match: s_eoeIdInFilename.Match(f.Filename), f.Path))
             .Where(static f => f.Match.Success)
             .Select(static f => (f.Filename, PromisedId: $"EOE{f.Match.Groups["id"].Value}", Content: File.ReadAllText(f.Path)))
-            .Where(static f => !f.Content.ContainsOrdinal($"Id: {f.PromisedId}"))
+            .Where(static f => !f.Content.Contains($"Id: {f.PromisedId}", StringComparison.Ordinal))
             .Select(static f => $"  {f.Filename} -> promises {f.PromisedId} but its Diagnostics section does not contain it")
             .ToList();
 
@@ -67,6 +66,6 @@ public class SnapshotIntegrityTests
     }
 
     private static bool IsNegativeCase(string filename) =>
-        s_negativeCaseMarkers.Any(marker => filename.ContainsOrdinal(marker));
+        s_negativeCaseMarkers.Any(marker => filename.Contains(marker, StringComparison.Ordinal));
 
 }

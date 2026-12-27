@@ -101,9 +101,7 @@ public class FprogUnionRulesTests
             new CSharpParseOptions(LanguageVersion.CSharp15),
             cancellationToken: cancellationToken);
 
-        var references = Basic.Reference.Assemblies.Net110.References.All
-            .Cast<MetadataReference>()
-            .Append(MetadataReference.CreateFromFile(typeof(Error).Assembly.Location));
+        var references = TestReferences.ForTypes(typeof(Error));
 
         var probe = CSharpCompilation.Create("FprogUnionRulesProbe", [tree], references);
         var compilation = probe.WithOptions(probe.Options

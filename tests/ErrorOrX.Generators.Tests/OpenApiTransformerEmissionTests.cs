@@ -1,4 +1,3 @@
-using ANcpLua.Roslyn.Utilities.Testing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,10 +57,10 @@ public sealed class OpenApiTransformerEmissionTests
     ];
 
     [Fact]
-    public async Task Emits_Transformers_When_OpenApi_Package_Is_Referenced()
+    public void Emits_Transformers_When_OpenApi_Package_Is_Referenced()
     {
-        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithOpenApi);
-        using var result = await Test<OpenApiTransformerGenerator>.Run(Source, TestContext.Current.CancellationToken);
+        using var result = GeneratorRunner.Run<OpenApiTransformerGenerator>(
+            Source, s_webWithOpenApi, TestContext.Current.CancellationToken);
 
         result.Produces(TransformersHintName).Compiles();
         result.File(TransformersHintName,
@@ -69,17 +68,17 @@ public sealed class OpenApiTransformerEmissionTests
     }
 
     [Fact]
-    public async Task Emits_Nothing_When_OpenApi_Package_Is_Missing()
+    public void Emits_Nothing_When_OpenApi_Package_Is_Missing()
     {
-        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithoutOpenApi);
-        using var result = await Test<OpenApiTransformerGenerator>.Run(Source, TestContext.Current.CancellationToken);
+        using var result = GeneratorRunner.Run<OpenApiTransformerGenerator>(
+            Source, s_webWithoutOpenApi, TestContext.Current.CancellationToken);
 
         result.Files.Should().NotContain(static f => f.HintName == TransformersHintName);
         result.Compiles();
     }
 
     [Fact]
-    public async Task Extracts_Enum_Query_And_Optional_FromRoute_Parameters()
+    public void Extracts_Enum_Query_And_Optional_FromRoute_Parameters()
     {
         const string EnumAndOptionalRouteSource = """
                                                   using ErrorOr;
@@ -108,8 +107,10 @@ public sealed class OpenApiTransformerEmissionTests
                                                   }
                                                   """;
 
-        using var scope = TestConfiguration.WithAdditionalReferences([.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromRouteAttribute)]);
-        using var result = await Test<OpenApiTransformerGenerator>.Run(EnumAndOptionalRouteSource, TestContext.Current.CancellationToken);
+        using var result = GeneratorRunner.Run<OpenApiTransformerGenerator>(
+            EnumAndOptionalRouteSource,
+            [.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromRouteAttribute)],
+            TestContext.Current.CancellationToken);
 
         result.Produces(TransformersHintName).Compiles();
         result.File(TransformersHintName, static content =>
@@ -237,7 +238,7 @@ public sealed class OpenApiTransformerEmissionTests
     }
 
     [Fact]
-    public async Task Generic_And_Private_Or_FileLocal_Types_Compile_Cleanly()
+    public void Generic_And_Private_Or_FileLocal_Types_Compile_Cleanly()
     {
         const string EdgeCaseSource = """
                                       using ErrorOr;
@@ -278,8 +279,8 @@ public sealed class OpenApiTransformerEmissionTests
                                       }
                                       """;
 
-        using var scope = TestConfiguration.WithAdditionalReferences(s_webWithOpenApi);
-        using var result = await Test<OpenApiTransformerGenerator>.Run(EdgeCaseSource, TestContext.Current.CancellationToken);
+        using var result = GeneratorRunner.Run<OpenApiTransformerGenerator>(
+            EdgeCaseSource, s_webWithOpenApi, TestContext.Current.CancellationToken);
 
         result.Produces(TransformersHintName).Compiles();
         result.File(TransformersHintName, static content =>
@@ -292,9 +293,10 @@ public sealed class OpenApiTransformerEmissionTests
 
     private static async Task VerifyTransformersAsync(string source)
     {
-        using var scope = TestConfiguration.WithAdditionalReferences(
-            [.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromFormAttribute), typeof(IFormFile)]);
-        using var result = await Test<OpenApiTransformerGenerator>.Run(source, TestContext.Current.CancellationToken);
+        using var result = GeneratorRunner.Run<OpenApiTransformerGenerator>(
+            source,
+            [.. s_webWithOpenApi, typeof(Microsoft.AspNetCore.Mvc.FromFormAttribute), typeof(IFormFile)],
+            TestContext.Current.CancellationToken);
 
         await Snapshot.MatchAsync(GeneratorTestBase.Describe(result));
         result.Produces(TransformersHintName).Compiles();

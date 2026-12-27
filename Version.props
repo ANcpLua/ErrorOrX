@@ -3,7 +3,7 @@
     <PropertyGroup>
         <!-- Major.Minor.Patch of the next release. CI sets -p:Version=${tag} at pack time, and every
              derived version below follows that value, so this only affects local builds and packs. -->
-        <VersionPrefix>7.3.0</VersionPrefix>
+        <VersionPrefix>7.3.1</VersionPrefix>
 
         <!-- Pre-release suffix (e.g., -beta1, -ci.123) -->
         <VersionSuffix></VersionSuffix>
@@ -25,8 +25,6 @@
     <PropertyGroup>
         <!-- renovate: datasource=nuget depName=Meziantou.Analyzer -->
         <MeziantouAnalyzerVersion>3.0.363</MeziantouAnalyzerVersion>
-        <!-- renovate: datasource=nuget depName=ANcpLua.Roslyn.Utilities -->
-        <ANcpLuaRoslynUtilitiesVersion>6.0.47</ANcpLuaRoslynUtilitiesVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.Analyzers -->
         <MicrosoftCodeAnalysisAnalyzersVersion>5.13.0</MicrosoftCodeAnalysisAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp -->
@@ -43,10 +41,6 @@
         <JonSkeetRoslynAnalyzersVersion>1.0.0-beta.7</JonSkeetRoslynAnalyzersVersion>
         <!-- renovate: datasource=nuget depName=Microsoft.SourceLink.GitHub -->
         <MicrosoftSourceLinkGitHubVersion>11.0.101</MicrosoftSourceLinkGitHubVersion>
-        <!-- renovate: datasource=nuget depName=Microsoft.Bcl.HashCode -->
-        <MicrosoftBclHashCodeVersion>6.0.0</MicrosoftBclHashCodeVersion>
-        <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.CSharp.Analyzer.Testing -->
-        <MicrosoftCodeAnalysisTestingVersion>1.1.4</MicrosoftCodeAnalysisTestingVersion>
         <!-- renovate: datasource=nuget depName=xunit.v3.mtp-v2 -->
         <XunitV3MtpV2Version>4.0.4</XunitV3MtpV2Version>
         <!-- renovate: datasource=nuget depName=AwesomeAssertions -->

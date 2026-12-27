@@ -55,10 +55,9 @@ rules to this repository.
   rules).
 - No project file has a `NoWarn` (2026-12-10). A `NoWarn` hides a line from the build and from `ref warnings`
   alike, so a new one takes a finding out of the gate without a trace. The entries the project files had until
-  then named rules the set turns off, rules that reported nothing, and three lines that were fixed at their
+  then named rules the set turns off, rules that reported nothing, and findings that were fixed at their
   cause instead: NETSDK1023 (the duplicate Microsoft.CodeAnalysis.CSharp that SDK 5.x added to analyzer and generator
-  projects; 6.0 adds no package), NU5128 (`lib/net11.0/_._` in the generator's package) and ERP022 (the generator no
-  longer compiles `Data/DataReaderExtensions.cs` of ANcpLua.Roslyn.Utilities.Sources).
+  projects; 6.0 adds no package) and NU5128 (`lib/net11.0/_._` in the generator's package).
 - `samples/ErrorOrX.Samples.Diagnostics` fails to build on purpose and has a solution of its own,
   `samples/ErrorOrX.Samples.Diagnostics.slnx`. Rider's inspections report the demo's EOE diagnostics (9 errors
   and 1 warning on 2026-12-10) for every solution that lists the project, also one that does not build it, so
@@ -291,8 +290,6 @@ tests/
 
 | Package                          | Version source                                         | Purpose                         |
 |----------------------------------|--------------------------------------------------------|---------------------------------|
-| ANcpLua.Roslyn.Utilities.Sources | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Incremental generator utilities |
-| ANcpLua.Roslyn.Utilities.Testing | `Version.props` `ANcpLuaRoslynUtilitiesVersion`        | Generator testing framework     |
 | ANcpLua.Ward                     | ANcpLua.NET.Sdk 6.1+ (`global.json`)                   | Rules for mistakes agents make  |
 | Microsoft.CodeAnalysis.BannedApiAnalyzers | ANcpLua.NET.Sdk 6.2+ (`global.json`)          | RS0030 on the SDK's banned list |
 | Microsoft.CodeAnalysis.CSharp    | `Version.props` `MicrosoftCodeAnalysisCSharpVersion`   | Roslyn APIs                     |

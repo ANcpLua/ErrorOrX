@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.3.1] - 2026-12-27
+
+### Changed
+
+- Removed `ANcpLua.Roslyn.Utilities.Sources` and `ANcpLua.Roslyn.Utilities.Testing` dependencies from `ErrorOrX`.
+  `ErrorOrX.Generators` now carries only the minimal modernized helpers and `netstandard2.0` polyfills it actually
+  uses (`EquatableArray`, `DiagnosticFlow`, `RoslynExtensions`, `StringExtensions`, `PipelineExtensions`,
+  `CompilerPolyfills`) with byte-for-byte identical generated output, and `ErrorOrX.Generators.Tests` uses plain
+  in-repo generator, analyzer, and `.NET 11` runtime reference helpers.
+- Hardened the endpoint generator, OpenAPI emitter, and `EOE037` analyzer, and enforced `ref effects --pure`
+  on `ErrorOrX` and the pure generator core.
+
 ## [7.3.0] - 2026-12-14
 
 ### Changed

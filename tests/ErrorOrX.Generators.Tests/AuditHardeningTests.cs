@@ -1,4 +1,3 @@
-using ANcpLua.Roslyn.Utilities.Testing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -249,16 +248,13 @@ public sealed class AuditHardeningTests : GeneratorTestBase
         var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp15);
         var tree = CSharpSyntaxTree.ParseText(Source, parseOptions, cancellationToken: TestContext.Current.CancellationToken);
 
-        var references = Basic.Reference.Assemblies.Net110.References.All
-            .Cast<MetadataReference>()
-            .Concat([
-                MetadataReference.CreateFromFile(typeof(Microsoft.AspNetCore.Http.HttpContext).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Microsoft.AspNetCore.Http.TypedResults).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Microsoft.AspNetCore.Mvc.ProblemDetails).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Microsoft.AspNetCore.Routing.IEndpointNameMetadata).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Error).Assembly.Location)
-            ]);
+        var references = TestReferences.ForTypes(
+            typeof(Microsoft.AspNetCore.Http.HttpContext),
+            typeof(Microsoft.AspNetCore.Http.TypedResults),
+            typeof(Microsoft.AspNetCore.Mvc.ProblemDetails),
+            typeof(Microsoft.AspNetCore.Routing.IEndpointNameMetadata),
+            typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection),
+            typeof(Error));
 
         var probe = CSharpCompilation.Create("DisabledGenProbe", [tree], references);
         var compilation = probe.WithOptions(probe.Options

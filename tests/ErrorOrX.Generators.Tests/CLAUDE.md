@@ -69,14 +69,15 @@ Verify.XunitV3 did this until 2026-12-14 (`CHANGELOG.md`, Unreleased).
 | File                        | Purpose                                                                   |
 |-----------------------------|---------------------------------------------------------------------------|
 | `GeneratorTestBase.cs`      | Runs the generator with the reference set, snapshot text, compile check   |
-| `AnalyzerTestBase.cs`       | Runs the analyzers                                                        |
+| `GeneratorRunner.cs`        | Two-run incremental generator runner, caching and forbidden-type checks   |
+| `TestReferences.cs`         | `.NET 11` runtime BCL metadata references with explicit opt-in packages   |
+| `AnalyzerTestBase.cs`       | Runs Roslyn analyzers with `{|ID:span|}` inline diagnostic markup         |
 | `Snapshot.cs`               | Approved-file comparison; the folder comes from the `SnapshotDirectory` assembly metadata in the project file |
 | `SnapshotIntegrityTests.cs` | Snapshot names against their diagnostics                                  |
 
 ## Dependencies
 
-| Package                          | Purpose                  |
-|----------------------------------|--------------------------|
-| ANcpLua.Roslyn.Utilities.Testing | Generator test framework |
-| xunit.v3.mtp-v2                  | xUnit v3 with MTP        |
-| AwesomeAssertions                | Fluent assertions        |
+| Package           | Purpose           |
+|-------------------|-------------------|
+| xunit.v3.mtp-v2   | xUnit v3 with MTP |
+| AwesomeAssertions | Fluent assertions |
