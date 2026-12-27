@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [7.3.4] - 2026-12-27
+
+### Changed
+
+- Builds with `ANcpLua.NET.Sdk` 7 and turns `ANcpLua.Ward` on; it found nothing in the runtime library or the
+  generator. API and generated code are those of 7.3.3.
+
 ## [7.3.3] - 2026-12-27
 
 ### Fixed
