@@ -100,7 +100,7 @@ jobs:
           EOF
 
       # Gate, not smoke test: a green `dotnet publish` is not enough. The regenerated sample lives in
-      # $RUNNER_TEMP (outside the repo's TreatWarningsAsErrors), so trim/AOT IL warnings stay warnings and
+      # $RUNNER_TEMP (outside the repo's props), so trim/AOT IL warnings stay warnings and
       # the publish exits 0. Fail on any ILxxxx: generated code carries no [UnconditionalSuppressMessage], so a
       # generated call that reaches reflection (such as the Delegate overloads of MapGet, which build the
       # endpoint with RequestDelegateFactory) warns here. Fix the generator, never suppress.

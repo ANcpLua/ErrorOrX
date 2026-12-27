@@ -31,8 +31,11 @@ while Ward 1.0 is in progress), and `global.json` pins the version under `msbuil
 Microsoft.CodeAnalysis.BannedApiAnalyzers (since 6.2, 2026-12-13) with its banned-API list (RS0030). The repository's
 own `BannedSymbols.txt` repeated 38 of its entries (RS0031) and was deleted then. `Directory.Build.targets` adds every
 other analyzer package, and they keep their own defaults: the set leaves their rules to this repository.
-`Directory.Build.props` treats warnings as errors in every configuration and adds the global usings `System.Text`,
-`System.Globalization` and `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1.
+`Directory.Build.props` adds the global usings `System.Text`, `System.Globalization` and
+`System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1. Until 2026-12-27 it also treated warnings as errors
+in every configuration. Now a local Debug build keeps them as warnings, and a second one that compiles nothing doesn't
+repeat them. In CI and in Release the pinned SDK decides: 6.2.34 still sets `TreatWarningsAsErrors` there. The warnings
+gate below fails on every warning either way, Rider's included, and runs in CI and before each publish.
 
 - `dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug` builds the solution and runs Rider's inspections,
   and fails on each warning or error of either. It is the third gate command above and the job of `warnings.yml`
