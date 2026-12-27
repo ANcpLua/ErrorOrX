@@ -25,8 +25,8 @@ The first three commands are the gate before a push. The third is described unde
 What the compiler, the .NET analyzers and Rider report as a warning comes from the shared rule set that
 ANcpLua.NET.Sdk brings since 4.2.1 (the set's spec is `docs/specs/shared-rule-set.md` in `ANcpLua/ANcpLua.NET.Sdk`).
 Since 6.0.0 (2026-12-11) it is an additional MSBuild SDK: every project is on `Microsoft.NET.Sdk` or
-`Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once (with `<Ward>off</Ward>`
-while Ward 1.0 is in progress), and `global.json` pins the version under `msbuild-sdks`, where Renovate
+`Microsoft.NET.Sdk.Web`, `Directory.Build.props` names `<Sdk Name="ANcpLua.NET.Sdk"/>` once, which also
+installs `ANcpLua.Ward` in every project, and `global.json` pins the version under `msbuild-sdks`, where Renovate
 (`renovate.json`, rules from `ANcpLua/renovate-config`) bumps it. The SDK sets defaults and adds
 Microsoft.CodeAnalysis.BannedApiAnalyzers (since 6.2, 2026-12-13) with its banned-API list (RS0030). The repository's
 own `BannedSymbols.txt` repeated 38 of its entries (RS0031) and was deleted then. `Directory.Build.targets` adds every
@@ -34,8 +34,8 @@ other analyzer package, and they keep their own defaults: the set leaves their r
 `Directory.Build.props` adds the global usings `System.Text`, `System.Globalization` and
 `System.Diagnostics.CodeAnalysis`, which the SDK added until 5.1. Until 2026-12-27 it also treated warnings as errors
 in every configuration. Now a local Debug build keeps them as warnings, and a second one that compiles nothing doesn't
-repeat them. In CI and in Release the pinned SDK decides: 6.2.34 still sets `TreatWarningsAsErrors` there. The warnings
-gate below fails on every warning either way, Rider's included, and runs in CI and before each publish.
+repeat them. The SDK sets `TreatWarningsAsErrors` nowhere since 7.0, so a Release build keeps them as warnings too. The
+warnings gate below fails on every warning either way, Rider's included, and runs in CI and before each publish.
 
 - `dotnet tool run ref warnings ErrorOrX.slnx --gate -c Debug` builds the solution and runs Rider's inspections,
   and fails on each warning or error of either. It is the third gate command above and the job of `warnings.yml`
@@ -304,8 +304,9 @@ tests/
 pinned by `UnionExhaustivenessTests`). Match with a `switch` that names `Success<T>`, `Failure` and `null`.
 
 `warnings.yml` runs `ref effects --pure` on `ErrorOrX.dll` (100% pure), `ErrorOr.Analyzers.UnionDescriptors`,
-and the pure core models/validators/resolvers of `ErrorOrX.Generators.dll`. Ward is switched off in
-`Directory.Build.props` (`<Ward>off</Ward>`) while Ward 1.0 merges the former Fprog rules.
+and the pure core models/validators/resolvers of `ErrorOrX.Generators.dll`. Ward was off here
+until 2026-12-27, while 1.0 took in the former Fprog rules; turned on, `ward check` ran on 7 projects and 267 files and
+found nothing. No type carries `[Ward.FunctionalCore]`, so its WD8xxx rules have nothing to check yet.
 
 ## Before Writing New Code
 
