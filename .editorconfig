@@ -45,13 +45,6 @@ dotnet_diagnostic.RCS1084.severity = none
 # Single files
 # ============================================================================
 
-# ErrorOr.cs declares `union ErrorOr<TValue>(...)`. Roslynator 5.0.1 (the newest on nuget.org,
-# checked 2026-12-07) does not read the type parameters of a C# 15 union declaration, so RCS1263
-# reports the union's own <typeparam name="TValue"> as unknown. Drop this section once a
-# Roslynator release understands union declarations.
-[src/ErrorOrX/ErrorOr.cs]
-dotnet_diagnostic.RCS1263.severity = none
-
 # ErrorOr.EqualityTests.cs tells two Person records apart by their Name: the tests compare ErrorOr<Person> values
 # through the record's Equals and GetHashCode, which read Name, and Rider does not count that as a read (measured
 # 2026-12-11, the SDK's rule set carries this file as its one known wrong finding for the rule).

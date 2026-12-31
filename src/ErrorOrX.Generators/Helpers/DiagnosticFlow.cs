@@ -25,8 +25,6 @@ internal readonly record struct LocationInfo(string Path, TextSpan Span, LinePos
 /// </summary>
 internal readonly record struct EquatableMessageArgs(ImmutableArray<object?> Args)
 {
-    public static readonly EquatableMessageArgs Empty = new(ImmutableArray<object?>.Empty);
-
     public bool IsEmpty => Args.IsDefaultOrEmpty;
 
     public bool Equals(EquatableMessageArgs other)
@@ -167,9 +165,6 @@ internal readonly struct DiagnosticFlow<T> : IEquatable<DiagnosticFlow<T>>
             return (valueHash * 31) + Diagnostics.GetHashCode();
         }
     }
-
-    public static bool operator ==(DiagnosticFlow<T> left, DiagnosticFlow<T> right) => left.Equals(right);
-    public static bool operator !=(DiagnosticFlow<T> left, DiagnosticFlow<T> right) => !left.Equals(right);
 
     private static EquatableArray<DiagnosticInfo> MergeDiagnostics(
         EquatableArray<DiagnosticInfo> first,

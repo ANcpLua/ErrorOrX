@@ -7,12 +7,7 @@
         <RootNamespace>ErrorOrX.Samples.Api</RootNamespace>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
         <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)\GeneratedFiles</CompilerGeneratedFilesOutputPath>
-        <ErrorOrGenerateJsonContext>false</ErrorOrGenerateJsonContext>
     </PropertyGroup>
-
-    <ItemGroup>
-        <CompilerVisibleProperty Include="ErrorOrGenerateJsonContext"/>
-    </ItemGroup>
 
     <ItemGroup>
         <Using Include="ErrorOr"/>

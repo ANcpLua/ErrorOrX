@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ErrorOrX.Tests.ErrorOr;
 
 /// <summary>

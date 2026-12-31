@@ -10,7 +10,6 @@
         <PackageReference Include="AwesomeAssertions"/>
     </ItemGroup>
     <ItemGroup>
-        <Using Include="Xunit"/>
         <Using Include="AwesomeAssertions"/>
         <Using Include="ErrorOr"/>
     </ItemGroup>

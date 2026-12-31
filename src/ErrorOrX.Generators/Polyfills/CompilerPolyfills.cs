@@ -24,12 +24,6 @@ namespace System.Diagnostics.CodeAnalysis
             Members = [member];
         }
 
-        public MemberNotNullWhenAttribute(bool returnValue, params string[] members)
-        {
-            ReturnValue = returnValue;
-            Members = members;
-        }
-
         public bool ReturnValue { get; }
         public string[] Members { get; }
     }
@@ -65,13 +59,6 @@ namespace System
             return new Index(value);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static Index FromEnd(int value)
-        {
-            if (value < 0) throw new ArgumentOutOfRangeException(nameof(value), "Non-negative number required.");
-            return new Index(~value);
-        }
-
         public int Value => _value < 0 ? ~_value : _value;
         public bool IsFromEnd => _value < 0;
 
@@ -97,18 +84,6 @@ namespace System
 
         public static Range StartAt(Index start) => new(start, Index.End);
         public static Range EndAt(Index end) => new(Index.Start, end);
-        public static Range All => new(Index.Start, Index.End);
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public (int Offset, int Length) GetOffsetAndLength(int length)
-        {
-            var startOffset = Start.GetOffset(length);
-            var endOffset = End.GetOffset(length);
-            if ((uint)endOffset > (uint)length || (uint)startOffset > (uint)endOffset)
-                throw new ArgumentOutOfRangeException(nameof(length));
-
-            return (startOffset, endOffset - startOffset);
-        }
 
         public override bool Equals(object? obj) => obj is Range other && Equals(other);
         public bool Equals(Range other) => other.Start.Equals(Start) && other.End.Equals(End);

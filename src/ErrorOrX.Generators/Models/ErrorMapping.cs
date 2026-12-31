@@ -132,14 +132,6 @@ internal static class ErrorMapping
     }
 
     /// <summary>
-    ///     Gets the HTTP status code for an ErrorType name.
-    /// </summary>
-    public static int GetStatusCode(string errorTypeName)
-    {
-        return Get(errorTypeName).StatusCode;
-    }
-
-    /// <summary>
     ///     Gets the TypedResults factory call for an ErrorType name.
     /// </summary>
     public static string GetFactory(string errorTypeName)
